@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+/*
+  Sistem warna & tipografi Wedang Uwuh Bu Ngadi (selaras design-tokens.json):
+  - Kanvas hangat kertas menu: #f7f3ee / #fffdf9 / #f4ecdc
+  - Tinta kayu & kopi sangrai: #221b15 / #5f4a37 / #6b5644 (kontras >= 5.5:1)
+  - Aksen terakota buku menu:  #7f3b25 / #663123
+  - Aksen emas cangkir (hanya detail kecil di latar gelap): #e8c98a
+  - Display: Cormorant Garamond | UI & angka: Plus Jakarta Sans
+*/
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+
+  --color-kopi-50: #f7f3ee;
+  --color-kopi-100: #ece3d6;
+  --color-kopi-200: #dfd2be;
+  --color-kopi-300: #c8b498;
+  --color-kopi-400: #755e4a;
+  --color-kopi-500: #6b5644;
+  --color-kopi-600: #5f4a37;
+  --color-kopi-700: #47382a;
+  --color-kopi-800: #31271e;
+  --color-kopi-900: #221b15;
+  --color-kopi-950: #15110d;
+
+  --color-terakota-50: #fbf3ee;
+  --color-terakota-100: #f5e2d6;
+  --color-terakota-200: #eac2ab;
+  --color-terakota-300: #dc9a79;
+  --color-terakota-400: #c46b44;
+  --color-terakota-500: #a85130;
+  --color-terakota-600: #934427;
+  --color-terakota-700: #7f3b25;
+  --color-terakota-800: #663123;
+  --color-terakota-900: #542a1f;
+  --color-terakota-950: #2e140e;
+
+  --color-kertas: #fffdf9;
+  --color-kertas-tua: #f4ecdc;
+  --color-emas: #e8c98a;
+  --color-lampu: #b45309;
+
+  --shadow-soft: 0 1px 2px rgb(34 27 21 / 0.05), 0 6px 18px rgb(34 27 21 / 0.05);
+  --shadow-lift: 0 2px 6px rgb(34 27 21 / 0.06), 0 14px 32px rgb(34 27 21 / 0.1);
+
+  --animate-slide-up: slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-ping-once: ping-once 0.8s ease-out;
+
+  @keyframes slide-up {
+    from { transform: translateY(14px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes ping-once {
+    0% { box-shadow: 0 0 0 0 rgb(127 59 37 / 0.32); }
+    100% { box-shadow: 0 0 0 10px rgb(127 59 37 / 0); }
+  }
+}
+
+@utility paper {
+  background-color: var(--color-kertas);
+}
+
+/* Mode operasional Kasir & Admin: netral sejuk & bersih agar mata staf tidak lelah menatap layar berjam-jam */
+.staff-ui {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-kopi-50: #f4f6f8;
+  --color-kopi-100: #e9eef3;
+  --color-kopi-200: #d8e0e8;
+  --color-kopi-300: #b9c5d2;
+  --color-kopi-400: #5b697a;
+  --color-kopi-500: #526071;
+  --color-kopi-600: #425061;
+  --color-kopi-700: #334155;
+  --color-kopi-800: #1e293b;
+  --color-kopi-900: #0f172a;
+  --color-kopi-950: #0f172a;
+
+  --color-terakota-50: #eef7f5;
+  --color-terakota-100: #d6ede8;
+  --color-terakota-200: #b0dcd3;
+  --color-terakota-300: #7cc4b6;
+  --color-terakota-400: #3d9e8d;
+  --color-terakota-500: #1f7f6f;
+  --color-terakota-600: #166a5c;
+  --color-terakota-700: #0f5c4d;
+  --color-terakota-800: #0b473b;
+  --color-terakota-900: #08362d;
+
+  --color-kertas: #ffffff;
+  --color-kertas-tua: #eef2f6;
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.04);
+  --shadow-lift: 0 2px 6px rgb(15 23 42 / 0.06), 0 12px 28px rgb(15 23 42 / 0.1);
+  color: var(--color-kopi-900);
+  caret-color: var(--color-terakota-700);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    color-scheme: light;
+    scrollbar-color: var(--color-kopi-300) var(--color-kopi-50);
+  }
+  body {
+    @apply bg-kopi-50 font-sans text-kopi-900 antialiased;
+    caret-color: var(--color-terakota-700);
+  }
+  ::selection {
+    background-color: var(--color-terakota-100);
+    color: var(--color-terakota-950);
+  }
+  h1, h2 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-terakota-700);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
