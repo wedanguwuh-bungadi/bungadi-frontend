@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /kasir
+Disallow: /admin
+Disallow: /masuk
+
+Sitemap: https://kedai-bungadi.vercel.app/sitemap.xml

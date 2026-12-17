@@ -6,11 +6,11 @@
   - Tinta kayu & kopi sangrai: #221b15 / #5f4a37 / #6b5644 (kontras >= 5.5:1)
   - Aksen terakota buku menu:  #7f3b25 / #663123
   - Aksen emas cangkir (hanya detail kecil di latar gelap): #e8c98a
-  - Display: Cormorant Garamond | UI & angka: Plus Jakarta Sans
+  - Display: Cabinet Grotesk 500/700/800 (Fontshare) | UI & angka: Plus Jakarta Sans
 */
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-display: "Cabinet Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   --color-kopi-50: #f7f3ee;
   --color-kopi-100: #ece3d6;
@@ -40,6 +40,7 @@
   --color-kertas-tua: #f4ecdc;
   --color-emas: #e8c98a;
   --color-lampu: #b45309;
+  --color-daun: #3f6b3a;
 
   --shadow-soft: 0 1px 2px rgb(34 27 21 / 0.05), 0 6px 18px rgb(34 27 21 / 0.05);
   --shadow-lift: 0 2px 6px rgb(34 27 21 / 0.06), 0 14px 32px rgb(34 27 21 / 0.1);
@@ -66,38 +67,48 @@
   background-color: var(--color-kertas);
 }
 
-/* Mode operasional Kasir & Admin: netral sejuk & bersih agar mata staf tidak lelah menatap layar berjam-jam */
+/* Area tamu (landing + pelanggan), arah "Cakrawala": arang + emas pucat dari logo, dasar putih/abu netral (bukan krem), merah secang sebagai aksen */
+.tamu-ui {
+  --color-kopi-50: #f3f3f1;
+  --color-kopi-100: #e8e7e3;
+  --color-kopi-200: #d9d6cf;
+  --color-kopi-300: #bcb6ab;
+  --color-kopi-400: #7c7268;
+  --color-kopi-500: #6a6058;
+  --color-kopi-600: #5b524a;
+  --color-kopi-700: #443c35;
+  --color-kopi-800: #2f2924;
+  --color-kopi-900: #1f1a16;
+  --color-kopi-950: #16120f;
+  --color-kertas: #ffffff;
+  --color-kertas-tua: #ecebe7;
+  --color-emas: #d8c7a1;
+  --color-terakota-50: #f8ecea;
+  --color-terakota-100: #f0d5d3;
+  --color-terakota-200: #e2aeab;
+  --color-terakota-300: #cd7c78;
+  --color-terakota-400: #b4484a;
+  --color-terakota-500: #a02e33;
+  --color-terakota-600: #94242a;
+  --color-terakota-700: #8e1f24;
+  --color-terakota-800: #741a1e;
+  --color-terakota-900: #5c1518;
+  --color-terakota-950: #330b0d;
+  background-color: var(--color-kopi-50);
+}
+
+/* Mode operasional Kasir & Admin: tema cokelat hangat Bu Ngadi dengan permukaan kartu putih bersih */
 .staff-ui {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-kopi-50: #f4f6f8;
-  --color-kopi-100: #e9eef3;
-  --color-kopi-200: #d8e0e8;
-  --color-kopi-300: #b9c5d2;
-  --color-kopi-400: #5b697a;
-  --color-kopi-500: #526071;
-  --color-kopi-600: #425061;
-  --color-kopi-700: #334155;
-  --color-kopi-800: #1e293b;
-  --color-kopi-900: #0f172a;
-  --color-kopi-950: #0f172a;
-
-  --color-terakota-50: #eef7f5;
-  --color-terakota-100: #d6ede8;
-  --color-terakota-200: #b0dcd3;
-  --color-terakota-300: #7cc4b6;
-  --color-terakota-400: #3d9e8d;
-  --color-terakota-500: #1f7f6f;
-  --color-terakota-600: #166a5c;
-  --color-terakota-700: #0f5c4d;
-  --color-terakota-800: #0b473b;
-  --color-terakota-900: #08362d;
-
   --color-kertas: #ffffff;
-  --color-kertas-tua: #eef2f6;
-  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.04);
-  --shadow-lift: 0 2px 6px rgb(15 23 42 / 0.06), 0 12px 28px rgb(15 23 42 / 0.1);
+  --color-kertas-tua: #f5efe7;
+  /* Meja kerja staf: kanvas abu hangat, panel putih, lintasan cekung untuk segmented control */
+  --staff-canvas: #f3f1ed;
+  --staff-line: #e7e2da;
+  --staff-track: #ebe7e0;
   color: var(--color-kopi-900);
   caret-color: var(--color-terakota-700);
+  background-color: var(--staff-canvas);
 }
 
 @layer base {
@@ -117,6 +128,15 @@
   }
   h1, h2 {
     text-wrap: balance;
+  }
+  /* Hanya bobot yang dimuat yang dipakai: jangan biarkan browser membuat tebal palsu */
+  .font-display {
+    font-synthesis: none;
+  }
+  /* Judul area tamu: Cabinet Grotesk tebal; kelas font-* di elemen tetap menang (layer utilities) */
+  .tamu-ui .font-display {
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   p {
     text-wrap: pretty;

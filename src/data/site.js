@@ -13,11 +13,8 @@ export const site = {
   whatsappDisplay: '0812 2657 6732',
   rating: { score: '4,9', count: 181 },
   hours: [
-    { day: 'Senin', time: '10.00 – 20.00' },
-    { day: 'Selasa', time: 'Libur', closed: true },
-    { day: 'Rabu – Minggu', time: '10.00 – 20.00' },
+    { day: 'Senin – Minggu', time: '10.00 – 20.00' },
   ],
-  eventCapacity: '70–100 orang',
   logo: '/images/logo-bungadi.webp',
   photos: {
     hero: '/images/suasana-kedai.webp',

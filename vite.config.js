@@ -52,6 +52,16 @@ export default defineConfig({
             },
           },
           {
+            urlPattern: ({ url }) => url.origin === 'https://api.fontshare.com',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'fontshare-css' },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === 'https://cdn.fontshare.com',
+            handler: 'CacheFirst',
+            options: { cacheName: 'fontshare' },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.startsWith('/images/'),
             handler: 'CacheFirst',
             options: { cacheName: 'foto', expiration: { maxEntries: 60 } },

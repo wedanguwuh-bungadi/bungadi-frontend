@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Plus, ShoppingBag } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Plus, ShoppingBag } from 'lucide-react';
 import { useMenu } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { formatRupiah } from '../../utils/format';
@@ -56,13 +56,13 @@ export default function CartPage() {
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-kopi-200/80 bg-kertas/95 px-4 py-3 backdrop-blur-sm">
         <Link
           to="/menu"
-          className="grid size-[44px] -ml-2 place-items-center rounded-full text-kopi-700 hover:bg-kopi-100"
+          className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
           aria-label="Kembali ke menu"
         >
           <ArrowLeft strokeWidth={1.75} className="size-5" />
         </Link>
         <div className="text-center">
-          <h1 className="font-display text-[24px] font-bold leading-tight text-kopi-950">Keranjang</h1>
+          <h1 className="font-display text-[26px] leading-tight text-kopi-950">Pesananmu</h1>
           <p className="text-xs font-medium text-kopi-600">{table?.name}</p>
         </div>
         <span className="w-[44px]" aria-hidden="true" />
@@ -78,18 +78,16 @@ export default function CartPage() {
       ) : (
         <form onSubmit={proceedToPayment} noValidate className="px-4 pt-5">
           {/* Penanda langkah 1 dari 2 */}
-          <div className="mb-4 flex items-center justify-between rounded-[12px] bg-kertas-tua px-3.5 py-2.5 text-xs font-medium text-kopi-700">
-            <span>Langkah 1 dari 2 · Cek pesanan</span>
-            <span className="font-semibold text-terakota-800">{table?.code}</span>
-          </div>
+          <ol aria-label="Langkah pesan" className="mb-5 grid grid-cols-2 gap-2 text-xs font-semibold">
+            <li className="border-t-2 border-terakota-700 pt-1.5 text-kopi-950">1. Cek pesanan</li>
+            <li className="border-t-2 border-kopi-200 pt-1.5 text-kopi-500">2. Cara bayar</li>
+          </ol>
 
           {/* Nama pemesan di atas agar langsung terlihat & tidak tenggelam di bawah daftar item */}
           <div
             className={cx(
-              'mb-4 rounded-[16px] border p-4 transition-colors',
-              nameError
-                ? 'border-[#b42318] bg-[#fdf1f0]/75 ring-2 ring-[#b42318]/15'
-                : 'border-kopi-200 bg-kertas',
+              'mb-6 transition-colors',
+              nameError && 'rounded-[8px] bg-[#fdf1f0]/75 p-3 ring-2 ring-[#b42318]/15',
             )}
           >
             <label htmlFor="customer-name" className="block text-[14px] font-semibold text-kopi-950">
@@ -129,11 +127,11 @@ export default function CartPage() {
             )}
           </div>
 
-          <ul className="divide-y divide-kopi-200/80 rounded-[16px] border border-kopi-200 bg-kertas px-4">
+          <ul className="divide-y divide-kopi-100 border-y border-kopi-200">
             {lines.map((line) => (
               <li key={line.key} className="py-4">
                 <div className="flex items-start gap-3">
-                  <MenuThumb item={line.item} className="size-[64px]" width={64} height={64} />
+                  <MenuThumb item={line.item} className="size-[60px]" width={60} height={60} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold leading-snug text-kopi-950">{line.name}</p>
                     {line.choice && <p className="text-xs font-medium text-kopi-600">{line.choice}</p>}
@@ -155,7 +153,7 @@ export default function CartPage() {
                     value={line.note}
                     onChange={(e) => setItemNote(line.key, e.target.value)}
                     placeholder="Catatan hidangan ini (mis. gula dipisah)"
-                    className="w-full rounded-[10px] border border-kopi-200/80 bg-kopi-50/70 px-3 min-h-[40px] text-xs text-kopi-900 placeholder:text-kopi-500 focus:border-terakota-700 focus:bg-kertas"
+                    className="w-full rounded-[6px] border border-kopi-200 bg-kopi-50/60 px-3 min-h-[44px] text-xs text-kopi-900 placeholder:text-kopi-500 focus:border-terakota-700 focus:bg-kertas"
                   />
                 </div>
               </li>
@@ -164,7 +162,7 @@ export default function CartPage() {
 
           <Link
             to="/menu"
-            className={cx(btnSecondary, 'mt-3 w-full border-dashed text-[13px]')}
+            className={cx(btnSecondary, 'mt-3 w-full rounded-[6px] border-dashed bg-transparent text-[13px]')}
           >
             <Plus strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
             Tambah menu lain
@@ -187,18 +185,17 @@ export default function CartPage() {
           {/* Bilah bawah lanjut ke halaman Pilih Pembayaran */}
           <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
             {nameError && (
-              <p className="mb-2 flex items-center gap-1.5 rounded-[10px] bg-[#fdf1f0] px-3 py-1.5 text-xs font-semibold text-[#b42318]">
+              <p className="mb-2 flex items-center gap-1.5 rounded-[6px] bg-[#fdf1f0] px-3 py-1.5 text-xs font-semibold text-[#b42318]">
                 <AlertCircle strokeWidth={2} className="size-3.5 shrink-0" aria-hidden="true" />
                 Isi nama pemesan dulu untuk lanjut.
               </p>
             )}
             <div className="mb-2.5 flex items-baseline justify-between">
               <span className="text-xs font-medium text-kopi-600">Total ({count} item)</span>
-              <span className="text-[18px] font-bold tabular-nums text-kopi-950">{formatRupiah(total)}</span>
+              <span className="text-[20px] font-bold tabular-nums text-kopi-950">{formatRupiah(total)}</span>
             </div>
             <button type="submit" className={cx(btnPrimary, 'min-h-[52px] w-full')}>
-              Pilih pembayaran
-              <ArrowRight strokeWidth={1.75} className="size-4" aria-hidden="true" />
+              Lanjut ke cara bayar
             </button>
           </div>
         </form>

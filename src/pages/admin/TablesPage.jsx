@@ -7,12 +7,13 @@ import { ACTIVE_STATUSES } from '../../utils/order';
 import {
   ConfirmSheet,
   Loading,
+  PageHeader,
   StatusBadge,
-  btnPrimary,
-  btnSecondary,
-  card,
+  btn,
   cx,
+  iconBtn,
   input,
+  panel,
 } from '../../components/ui';
 
 function TableQrCard({ table, baseUrl, activeOrder, onDelete, onPrintOne }) {
@@ -29,47 +30,44 @@ function TableQrCard({ table, baseUrl, activeOrder, onDelete, onPrintOne }) {
   };
 
   return (
-    <article className={cx(card, 'flex flex-col p-4')}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[16px] font-bold text-kopi-950">{table.name}</h2>
-          <p className="text-xs font-semibold text-kopi-600">Kode {table.code}</p>
+    <article className={cx(panel, 'flex flex-col p-3')}>
+      <div className="flex items-start justify-between gap-2 px-1 pt-1">
+        <div className="min-w-0">
+          <h2 className="truncate text-[15px] font-semibold text-kopi-950">{table.name}</h2>
+          <p className="text-[12px] tabular-nums text-kopi-500">{table.code}</p>
         </div>
         {activeOrder ? (
           <StatusBadge status={activeOrder.status} />
         ) : (
-          <span className="rounded-full bg-kopi-100 px-2.5 py-1 text-xs font-medium text-kopi-600">
-            Kosong
-          </span>
+          <span className="rounded-full bg-(--staff-track) px-2.5 py-1 text-[12px] font-medium text-kopi-600">Kosong</span>
         )}
       </div>
 
-      <div ref={canvasWrap} className="mt-4 flex flex-col items-center rounded-[12px] bg-white p-3.5">
-        <p className="font-display text-[15px] font-bold text-kopi-950">Wedang Uwuh Bu Ngadi</p>
-        <div className="mt-2">
-          <QRCodeCanvas value={url} size={148} fgColor="#15110d" bgColor="#ffffff" level="M" />
+      <div ref={canvasWrap} className="mt-3 flex flex-col items-center rounded-[10px] bg-(--staff-track)/60 px-3 py-4">
+        <div className="rounded-[8px] bg-white p-2.5 shadow-[0_1px_2px_rgb(21_17_13/0.06)]">
+          <QRCodeCanvas value={url} size={124} fgColor="#15110d" bgColor="#ffffff" level="M" />
         </div>
-        <p className="mt-2.5 max-w-full truncate text-xs font-medium text-kopi-600">{url.replace(/^https?:\/\//, '')}</p>
+        <p className="mt-2.5 max-w-full truncate text-[11px] text-kopi-500">{url.replace(/^https?:\/\//, '')}</p>
       </div>
 
-      <div className="no-print mt-4 flex items-center gap-1.5">
-        <button type="button" onClick={downloadPng} className={cx(btnSecondary, 'min-h-[44px] flex-1 whitespace-nowrap px-2.5 text-xs')}>
-          <Download strokeWidth={1.75} className="size-3.5 shrink-0" aria-hidden="true" />
+      <div className="no-print mt-3 flex items-center gap-1">
+        <button type="button" onClick={downloadPng} className={cx(btn, 'min-h-[44px] flex-1 bg-(--staff-track) px-2 text-[13px] text-kopi-800 hover:bg-kopi-100')}>
+          <Download strokeWidth={1.75} className="size-4 shrink-0" aria-hidden="true" />
           Unduh
         </button>
         <button
           type="button"
           onClick={() => onPrintOne(table)}
-          className={cx(btnSecondary, 'min-h-[44px] flex-1 whitespace-nowrap px-2.5 text-xs')}
+          className={cx(btn, 'min-h-[44px] flex-1 bg-(--staff-track) px-2 text-[13px] text-kopi-800 hover:bg-kopi-100')}
           aria-label={`Cetak QR ${table.name}`}
         >
-          <Printer strokeWidth={1.75} className="size-3.5 shrink-0" aria-hidden="true" />
+          <Printer strokeWidth={1.75} className="size-4 shrink-0" aria-hidden="true" />
           Cetak
         </button>
         <button
           type="button"
           onClick={() => onDelete(table)}
-          className="grid size-[44px] shrink-0 place-items-center rounded-[10px] border border-[#f5c7c2] bg-[#fdf1f0] text-[#b42318] hover:bg-[#fbe2df]"
+          className={cx(iconBtn, 'hover:bg-[#fdf1f0] hover:text-[#b42318]')}
           aria-label={`Hapus ${table.name}`}
         >
           <Trash2 strokeWidth={1.75} className="size-4" />
@@ -128,25 +126,17 @@ export default function TablesPage() {
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <header className="no-print flex flex-col gap-4 border-b border-kopi-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-[32px] font-bold leading-tight tracking-[-0.02em] text-kopi-950">
-            Meja & QR Code
-          </h1>
-          <p className="mt-1 max-w-[62ch] text-sm text-kopi-600">
-            {tables?.length ?? 0} meja terdaftar. Unduh atau cetak kartu QR untuk dipasang di tiap meja kedai.
-          </p>
-        </div>
+      <div className="no-print">
+        <PageHeader title="Meja & QR" subtitle={`${tables?.length ?? 0} meja. Tempel kartu QR di tiap meja.`}>
+          <button type="button" onClick={printAll} className={cx(btn, 'bg-kopi-950 text-white hover:bg-kopi-800')}>
+            <Printer strokeWidth={1.75} className="size-4" aria-hidden="true" />
+            Cetak semua QR
+          </button>
+        </PageHeader>
+      </div>
 
-        <button type="button" onClick={printAll} className={cx(btnPrimary, 'shrink-0 whitespace-nowrap')}>
-          <Printer strokeWidth={1.75} className="size-4" aria-hidden="true" />
-          Cetak semua QR
-        </button>
-      </header>
-
-      {/* Tambah meja baru + pengaturan alamat QR tersembunyi rapi */}
-      <section className="no-print mt-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <form onSubmit={handleAdd} className="flex max-w-md flex-1 gap-2">
+      <section className={cx(panel, 'no-print mt-6 flex flex-col gap-3 p-3 lg:flex-row lg:items-start lg:justify-between')}>
+        <form onSubmit={handleAdd} className="flex flex-1 gap-2 lg:max-w-md">
           <label htmlFor="new-table-name" className="sr-only">
             Nama meja baru
           </label>
@@ -156,20 +146,20 @@ export default function TablesPage() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Nama meja baru (mis. Meja 13, teras barat)"
-            className={input}
+            className={cx(input, 'min-h-[44px] bg-white')}
           />
-          <button type="submit" disabled={saving} className={cx(btnPrimary, 'shrink-0 px-4')}>
+          <button type="submit" disabled={saving} className={cx(btn, 'min-h-[44px] shrink-0 bg-kopi-950 px-4 text-white hover:bg-kopi-800')}>
             <Plus strokeWidth={1.75} className="size-4" aria-hidden="true" />
             Tambah
           </button>
         </form>
 
-        <details className="rounded-[12px] border border-kopi-200 bg-kertas px-4 py-2.5 lg:max-w-md">
-          <summary className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-semibold text-kopi-700 hover:text-kopi-950">
-            <Settings2 strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
-            Pengaturan alamat tautan QR
+        <details className="rounded-[8px] px-1 lg:max-w-sm">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[8px] px-2 text-[13px] font-semibold text-kopi-700 hover:bg-kopi-50 hover:text-kopi-950">
+            <Settings2 strokeWidth={1.75} className="size-4" aria-hidden="true" />
+            Alamat tautan QR
           </summary>
-          <div className="mt-3 space-y-2 pb-1">
+          <div className="mt-2 space-y-2 px-2 pb-2">
             <label htmlFor="qr-base-url" className="block text-xs font-medium text-kopi-700">
               Domain website yang ditanam di kode QR
             </label>
@@ -178,17 +168,17 @@ export default function TablesPage() {
               type="url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              className={cx(input, 'min-h-[42px] text-xs')}
+              className={cx(input, 'min-h-[44px] bg-white text-xs')}
             />
-            <p className="max-w-[55ch] text-xs leading-relaxed text-kopi-600">
-              Ganti dengan domain resmi kedai saat sudah tayang online agar kartu QR yang dicetak permanen.
+            <p className="text-xs leading-relaxed text-kopi-600">
+              Ganti dengan domain resmi kedai sebelum mencetak kartu QR permanen.
             </p>
           </div>
         </details>
       </section>
 
       {/* Grid meja — 2 kolom di 1024px (ada sidebar 248px), 3 kolom mulai 1280px agar tidak meluber */}
-      <div className="no-print mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="no-print mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {(tables ?? []).map((t) => (
           <TableQrCard
             key={t.code}

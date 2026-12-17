@@ -1,27 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Bean,
-  ChevronRight,
   ClipboardList,
-  Coffee,
-  Cookie,
-  CookingPot,
-  CupSoda,
-  Leaf,
   MessageCircle,
   Plus,
   QrCode,
   Search,
   ShoppingBag,
-  Soup,
-  Utensils,
   X,
 } from 'lucide-react';
 import { categories } from '../../data/menu';
 import { useBestSellers, useMenu } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { formatRupiah } from '../../utils/format';
+import { FAB_DRAG_THRESHOLD, FAB_EDGE, FAB_SIZE, FAB_TOP, clampFab, snapFab } from '../../utils/floating';
 import { cartKey, cartLines, priceRange } from '../../utils/order';
 import {
   EmptyState,
@@ -35,17 +27,6 @@ import {
   input,
 } from '../../components/ui';
 import AssistantSheet from '../../components/AssistantSheet';
-
-const CAT_ICONS = {
-  semua: Utensils,
-  wedang: Coffee,
-  kopi: Bean,
-  jamu: Leaf,
-  teh: CupSoda,
-  makanan: CookingPot,
-  snack: Cookie,
-  tambahan: Soup,
-};
 
 function DishDetailSheet({ item, onClose, canOrder }) {
   const { addItems } = useSession();
@@ -94,7 +75,7 @@ function DishDetailSheet({ item, onClose, canOrder }) {
         ) : (
           <Link to="/pesan" onClick={onClose} className={cx(btnPrimary, 'w-full')}>
             <QrCode strokeWidth={1.75} className="size-4" aria-hidden="true" />
-            Scan QR / Pilih meja untuk memesan
+            Pesan dari meja
           </Link>
         )
       }
@@ -104,7 +85,7 @@ function DishDetailSheet({ item, onClose, canOrder }) {
         alt={item.name}
         width={640}
         height={420}
-        className="h-[220px] w-full rounded-[16px] bg-kopi-100 object-cover"
+        className="h-[240px] w-full rounded-[4px] bg-kopi-100 object-cover"
       />
 
       <p className="mt-4 text-[14px] leading-relaxed text-kopi-700">
@@ -123,7 +104,7 @@ function DishDetailSheet({ item, onClose, canOrder }) {
                   type="button"
                   onClick={() => setChoiceId(c.id)}
                   className={cx(
-                    'min-h-[44px] rounded-[12px] border px-4 text-[14px] font-semibold transition-colors',
+                    'min-h-[44px] rounded-[6px] border px-4 text-[14px] font-semibold transition-colors',
                     active
                       ? 'border-terakota-700 bg-terakota-50 text-terakota-800'
                       : 'border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-100',
@@ -162,7 +143,7 @@ function MenuRowAction({ item, cart, onOpenDetail, canOrder }) {
 
   if (!item.available) {
     return (
-      <span className="inline-flex min-h-[36px] items-center rounded-[10px] bg-kopi-100 px-3 text-xs font-semibold text-kopi-600">
+      <span className="inline-flex min-h-[36px] items-center rounded-[6px] bg-kopi-100 px-3 text-xs font-semibold text-kopi-600">
         Habis
       </span>
     );
@@ -173,7 +154,7 @@ function MenuRowAction({ item, cart, onOpenDetail, canOrder }) {
       <button
         type="button"
         onClick={() => onOpenDetail(item)}
-        className="inline-flex min-h-[44px] items-center rounded-[10px] border border-kopi-200 bg-kertas px-3.5 text-xs font-semibold text-kopi-800 hover:bg-kopi-100"
+        className="inline-flex min-h-[44px] items-center rounded-[6px] border border-kopi-200 bg-kertas px-3.5 text-xs font-semibold text-kopi-800 hover:bg-kopi-50"
       >
         Detail
       </button>
@@ -189,7 +170,7 @@ function MenuRowAction({ item, cart, onOpenDetail, canOrder }) {
       <button
         type="button"
         onClick={() => (item.option ? onOpenDetail(item) : setQty(cartKey(item.id), 1))}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-kopi-200 bg-kertas px-3.5 text-[13px] font-semibold text-kopi-900 transition-colors hover:border-terakota-400 hover:bg-terakota-50"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-kopi-200 bg-kertas px-3.5 text-[13px] font-semibold text-kopi-900 transition-colors hover:border-terakota-400 hover:bg-terakota-50"
       >
         <Plus strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
         Tambah
@@ -203,7 +184,7 @@ function MenuRowAction({ item, cart, onOpenDetail, canOrder }) {
       <button
         type="button"
         onClick={() => onOpenDetail(item)}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] bg-terakota-700 px-3.5 text-[13px] font-semibold text-kertas hover:bg-terakota-800"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-terakota-700 px-3.5 text-[13px] font-semibold text-kertas hover:bg-terakota-800"
       >
         {totalQty} di keranjang · +
       </button>
@@ -212,6 +193,129 @@ function MenuRowAction({ item, cart, onOpenDetail, canOrder }) {
 
   const singleKey = entries[0][0];
   return <Stepper value={entries[0][1]} onChange={(next) => setQty(singleKey, next)} />;
+}
+
+function readBounds(el) {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const rect = el?.getBoundingClientRect();
+  if (!rect || rect.width <= 0) {
+    return { left: 0, width: vw, top: FAB_TOP, height: vh };
+  }
+  return {
+    left: Math.round(rect.left),
+    width: Math.round(rect.width),
+    top: Math.max(FAB_TOP, Math.round(rect.top) + 80),
+    height: vh,
+  };
+}
+
+function FloatingAssistantButton({ onOpen, hasCart, hidden, containerRef }) {
+  const [pos, setPos] = useState(() => {
+    const bounds = readBounds(null);
+    return snapFab(bounds.left + bounds.width, Math.round(bounds.height * 0.72), bounds, hasCart);
+  });
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(null);
+  const suppressClickRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const sync = () => {
+      const bounds = readBounds(containerRef?.current);
+      setPos((prev) => {
+        const targetX = prev.side === 'left' ? bounds.left + FAB_EDGE : bounds.left + bounds.width - FAB_SIZE - FAB_EDGE;
+        return { side: prev.side, ...clampFab(targetX, prev.y, bounds, hasCart) };
+      });
+    };
+    sync();
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, [hasCart, containerRef]);
+
+  useEffect(() => {
+    if (hidden) {
+      dragRef.current = null;
+      setDragging(false);
+    }
+  }, [hidden]);
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    suppressClickRef.current = false;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: pos.x,
+      originY: pos.y,
+      curX: pos.x,
+      curY: pos.y,
+      moved: false,
+    };
+  };
+
+  const onPointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) <= FAB_DRAG_THRESHOLD) return;
+      d.moved = true;
+      setDragging(true);
+    }
+    const next = clampFab(d.originX + dx, d.originY + dy, readBounds(containerRef?.current), hasCart);
+    d.curX = next.x;
+    d.curY = next.y;
+    setPos((prev) => ({ ...prev, x: next.x, y: next.y }));
+  };
+
+  const finishDrag = (e) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragRef.current = null;
+    setDragging(false);
+    if (d.moved) {
+      suppressClickRef.current = true;
+      setPos(snapFab(d.curX, d.curY, readBounds(containerRef?.current), hasCart));
+    }
+  };
+
+  const onClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onOpen();
+  };
+
+  if (hidden) return null;
+
+  return (
+    <button
+      type="button"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onClick={onClick}
+      style={{ left: pos.x, top: pos.y }}
+      aria-label="Tanya Menu — Asisten rombongan (bisa digeser)"
+      title="Tanya Menu (geser untuk pindah posisi)"
+      className={cx(
+        'fixed z-30 grid size-[52px] touch-none select-none place-items-center rounded-full bg-terakota-700 text-kertas shadow-lift ring-2 ring-kertas/90 hover:bg-terakota-800',
+        dragging
+          ? 'cursor-grabbing scale-105'
+          : 'cursor-grab transition-[left,top,transform,background-color] duration-200 ease-out active:scale-95',
+      )}
+    >
+      <MessageCircle strokeWidth={1.85} className="size-6" aria-hidden="true" />
+    </button>
+  );
 }
 
 export default function MenuPage() {
@@ -225,6 +329,7 @@ export default function MenuPage() {
   const [query, setQuery] = useState('');
   const [selectedDish, setSelectedDish] = useState(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const containerRef = useRef(null);
 
   useEffect(() => {
     if (searchParams.get('bantuan') === '1') {
@@ -255,23 +360,21 @@ export default function MenuPage() {
   const canOrder = Boolean(table);
 
   return (
-    <div className="min-h-dvh pb-28">
+    <div ref={containerRef} className="min-h-dvh pb-28">
       {/* Header halaman menu */}
-      <header className="sticky top-0 z-20 border-b border-kopi-200/80 bg-kertas/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-kopi-200 bg-kertas/95 px-4 py-3 backdrop-blur-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-[21px] font-bold leading-tight tracking-[-0.015em] text-kopi-950 sm:text-[28px]">
-              Wedang Uwuh Bu Ngadi
-            </h1>
-            <p className="text-xs font-medium text-kopi-600">
-              {table ? table.name : 'Katalog menu · Patuk, Gunungkidul'}
+            <h1 className="truncate font-display text-[28px] leading-none tracking-[-0.015em] text-kopi-950">Menu</h1>
+            <p className="mt-1 text-xs font-medium text-kopi-600">
+              {table ? `Pesanan untuk ${table.name}` : 'Wedang Uwuh Bu Ngadi, Patuk'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             {myOrderIds.length > 0 && (
               <Link
                 to="/pesanan"
-                className="relative grid size-[44px] place-items-center rounded-[12px] border border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-100"
+                className="relative grid size-[44px] place-items-center rounded-[8px] border border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-50"
                 aria-label={`Lihat ${myOrderIds.length} pesanan saya`}
               >
                 <ClipboardList strokeWidth={1.75} className="size-5" />
@@ -286,7 +389,7 @@ export default function MenuPage() {
                 setSearchOpen((v) => !v);
                 if (searchOpen) setQuery('');
               }}
-              className="grid size-[44px] place-items-center rounded-[12px] border border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-100"
+              className="grid size-[44px] place-items-center rounded-[8px] border border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-50"
               aria-label={searchOpen ? 'Tutup pencarian' : 'Cari menu'}
             >
               {searchOpen ? <X strokeWidth={1.75} className="size-5" /> : <Search strokeWidth={1.75} className="size-5" />}
@@ -314,83 +417,22 @@ export default function MenuPage() {
 
       {/* Pita mode lihat menu jika pengunjung datang dari landing/Google Maps tanpa scan QR */}
       {!canOrder && (
-        <div className="mx-4 mt-4 flex items-center justify-between gap-3 rounded-[14px] border border-kopi-200 bg-kertas-tua px-4 py-3">
-          <p className="text-xs leading-relaxed text-kopi-800">
-            Sedang dalam mode lihat menu. Scan QR meja saat di kedai untuk mulai memesan.
-          </p>
+        <div className="mx-4 mt-4 flex items-center justify-between gap-3 border-l-2 border-terakota-700 py-1 pl-3">
+          <p className="text-[13px] leading-snug text-kopi-700">Harga dan menu hari ini. Sudah duduk di kedai?</p>
           <Link
             to="/pesan"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[10px] bg-terakota-700 px-3 text-xs font-semibold text-kertas hover:bg-terakota-800"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[6px] border border-kopi-300 px-3 text-[13px] font-semibold text-kopi-950 hover:bg-kertas"
           >
-            <QrCode strokeWidth={1.75} className="size-3.5" aria-hidden="true" />
-            Pilih meja
+            <QrCode strokeWidth={1.75} className="size-4" aria-hidden="true" />
+            Pesan dari meja
           </Link>
         </div>
       )}
 
-      {/* Banner asisten rombongan Tanya Menu */}
-      <div className="px-4 pt-4">
-        <button
-          type="button"
-          onClick={() => setAssistantOpen(true)}
-          className="flex w-full items-center gap-3 rounded-[16px] border border-terakota-200 bg-terakota-50 px-4 py-3.5 text-left transition-colors hover:bg-terakota-100/70"
-        >
-          <span className="grid size-[40px] shrink-0 place-items-center rounded-[12px] bg-kertas text-terakota-700 shadow-soft">
-            <MessageCircle strokeWidth={1.75} className="size-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-semibold text-kopi-950">Datang rombongan?</span>
-            <span className="block text-xs leading-relaxed text-kopi-700">
-              Tanya Menu bantu pilihkan sesuai jumlah orang & anggaran.
-            </span>
-          </span>
-          <ChevronRight strokeWidth={1.75} className="size-5 shrink-0 text-terakota-700" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Filter kategori dengan chip Semua yang jujur (tanpa garis scrollbar kasar) */}
-      <nav
-        aria-label="Kategori menu"
-        className="mt-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-6"
-      >
-        {[{ id: 'semua', shortName: 'Semua' }, ...categories].map((cat) => {
-          const active = category === cat.id;
-          const Icon = CAT_ICONS[cat.id] ?? Coffee;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategory(cat.id)}
-              aria-pressed={active}
-              className="flex shrink-0 flex-col items-center gap-1.5"
-            >
-              <span
-                className={cx(
-                  'grid size-[52px] place-items-center rounded-[14px] border transition-colors',
-                  active
-                    ? 'border-terakota-700 bg-terakota-700 text-kertas'
-                    : 'border-kopi-200 bg-kopi-50 text-kopi-700 hover:bg-kopi-100',
-                )}
-              >
-                <Icon strokeWidth={1.75} className="size-5" aria-hidden="true" />
-              </span>
-              <span
-                className={cx(
-                  'text-xs font-medium',
-                  active ? 'font-semibold text-terakota-800' : 'text-kopi-700',
-                )}
-              >
-                {cat.shortName}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
       {loading && <Loading text="Memuat daftar menu…" />}
 
       {error && (
-        <div className="mx-4 mt-6 rounded-[16px] border border-[#f5c7c2] bg-[#fdf1f0] p-4 text-center">
+        <div className="mx-4 mt-6 rounded-[6px] border border-[#f5c7c2] bg-[#fdf1f0] p-4 text-center">
           <p className="text-sm font-semibold text-[#b42318]">Menu belum berhasil dimuat</p>
           <p className="mt-1 text-xs text-kopi-700">{error}</p>
           <button type="button" onClick={reload} className={cx(btnSecondary, 'mt-3')}>
@@ -399,21 +441,19 @@ export default function MenuPage() {
         </div>
       )}
 
-      {/* Paling laris minggu ini */}
-      {!loading && !error && category === 'semua' && !query.trim() && bestSellers?.length > 0 && (
-        <section className="mt-6">
-          <h2 className="px-4 font-display text-[24px] font-bold leading-tight text-kopi-950 sm:px-6 sm:text-[28px]">
-            Paling laris minggu ini
-          </h2>
-          <div className="mt-3 flex gap-3.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-6">
+      {/* Paling laris minggu ini — paling atas agar langsung terlihat */}
+      {!loading && !error && !query.trim() && bestSellers?.length > 0 && (
+        <section className="mt-5">
+          <h2 className="px-4 font-display text-[22px] leading-tight text-kopi-950">Paling sering dipesan</h2>
+          <div className="mt-3 flex gap-3.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {bestSellers.slice(0, 5).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setSelectedDish(item)}
-                className="w-[148px] shrink-0 text-left sm:w-[164px]"
+                className="w-[144px] shrink-0 text-left"
               >
-                <MenuThumb item={item} className="size-[148px] sm:size-[164px]" width={164} height={164} eager />
+                <MenuThumb item={item} className="h-[176px] w-[144px]" width={144} height={176} eager />
                 <p className="mt-2 line-clamp-2 text-[14px] font-semibold leading-snug text-kopi-900">
                   {item.name}
                 </p>
@@ -424,6 +464,32 @@ export default function MenuPage() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* Filter kategori tepat di bawah Paling laris agar tidak meloncat saat kategori diganti */}
+      {!loading && !error && (
+        <nav
+          aria-label="Kategori menu"
+          className="sticky top-[72px] z-10 mt-5 flex gap-5 overflow-x-auto border-b border-kopi-200 bg-kertas px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {[{ id: 'semua', shortName: 'Semua' }, ...categories].map((cat) => {
+            const active = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategory(cat.id)}
+                aria-pressed={active}
+                className={cx(
+                  '-mb-px min-h-[46px] shrink-0 border-b-2 text-[14px] font-semibold transition-colors',
+                  active ? 'border-terakota-700 text-kopi-950' : 'border-transparent text-kopi-600 hover:text-kopi-950',
+                )}
+              >
+                {cat.shortName}
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       {/* Daftar menu per kategori */}
@@ -444,17 +510,14 @@ export default function MenuPage() {
       )}
 
       {!loading && !error && (
-        <div className="mt-6 space-y-8 px-4 sm:px-6">
+        <div className="mt-5 space-y-8 px-4">
           {grouped.map((group) => (
             <section key={group.id}>
-              <div className="flex items-baseline justify-between border-b border-kopi-200 pb-2">
-                <h2 className="font-display text-[24px] font-bold leading-tight text-kopi-950 sm:text-[28px]">
-                  {group.name}
-                </h2>
-                <span className="text-xs font-medium text-kopi-600">{group.items.length} menu</span>
-              </div>
+              <h2 className="border-b border-kopi-200 pb-2 font-display text-[24px] leading-tight text-kopi-950">
+                {group.name}
+              </h2>
 
-              <ul className="divide-y divide-kopi-100 md:grid md:grid-cols-2 md:gap-x-7 md:divide-y-0 xl:grid-cols-3">
+              <ul className="divide-y divide-kopi-100">
                 {group.items.map((item) => {
                   const [minP, maxP] = priceRange(item);
                   const isSignature = ['wedang-uwuh-bungadi', 'kombucha', 'madu-jeruk'].includes(item.id);
@@ -462,49 +525,40 @@ export default function MenuPage() {
                     <li
                       key={item.id}
                       className={cx(
-                        'flex items-start gap-3.5 py-4 md:border-b md:border-kopi-100',
+                        'relative grid grid-cols-[92px_1fr] gap-x-3.5 py-4',
                         !item.available && 'opacity-65',
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => item.available && setSelectedDish(item)}
-                        className="group flex min-w-0 flex-1 items-start gap-3.5 text-left"
-                        aria-label={`Lihat detail ${item.name}`}
-                      >
-                        <MenuThumb item={item} className="size-[84px]" width={84} height={84} />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[15px] font-semibold leading-snug text-kopi-950 group-hover:text-terakota-700">
-                              {item.name}
+                      <MenuThumb item={item} className="row-span-2 size-[92px]" width={92} height={92} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {/* Satu tombol detail yang membentang ke seluruh baris; tombol jumlah di atasnya (z-10) */}
+                          <button
+                            type="button"
+                            onClick={() => item.available && setSelectedDish(item)}
+                            aria-label={`Lihat detail ${item.name}`}
+                            className="text-left text-[15px] font-semibold leading-snug text-kopi-950 after:absolute after:inset-0 hover:text-terakota-700"
+                          >
+                            {item.name}
+                          </button>
+                          {isSignature && item.available && (
+                            <span className="rounded-[4px] bg-terakota-50 px-1.5 py-0.5 text-[11px] font-semibold text-terakota-800">
+                              Khas kedai
                             </span>
-                            {isSignature && item.available && (
-                              <span className="rounded-full bg-terakota-50 px-2 py-0.5 text-[11px] font-semibold text-terakota-800">
-                                Khas
-                              </span>
-                            )}
-                            {!item.available && (
-                              <span className="rounded-full bg-kopi-100 px-2 py-0.5 text-[11px] font-semibold text-kopi-600">
-                                Habis
-                              </span>
-                            )}
-                          </span>
-                          <span className="mt-1 line-clamp-2 block text-[13px] leading-relaxed text-kopi-600">
-                            {item.description}
-                          </span>
-                          <span className="mt-2 block text-[14px] font-semibold tabular-nums text-terakota-700">
-                            {minP === maxP ? formatRupiah(minP) : `${formatRupiah(minP)}–${formatRupiah(maxP)}`}
-                          </span>
+                          )}
+                          {!item.available && (
+                            <span className="rounded-[4px] bg-kopi-100 px-1.5 py-0.5 text-[11px] font-semibold text-kopi-600">
+                              Habis
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-kopi-600">{item.description}</p>
+                      </div>
+                      <div className="relative z-10 mt-2 flex items-center justify-between gap-2 self-end">
+                        <span className="text-[14px] font-semibold tabular-nums text-terakota-700">
+                          {minP === maxP ? formatRupiah(minP) : `${formatRupiah(minP)}–${formatRupiah(maxP)}`}
                         </span>
-                      </button>
-
-                      <div className="shrink-0 self-end">
-                        <MenuRowAction
-                          item={item}
-                          cart={cart}
-                          onOpenDetail={setSelectedDish}
-                          canOrder={canOrder}
-                        />
+                        <MenuRowAction item={item} cart={cart} onOpenDetail={setSelectedDish} canOrder={canOrder} />
                       </div>
                     </li>
                   );
@@ -515,25 +569,31 @@ export default function MenuPage() {
         </div>
       )}
 
-      {/* Bilah keranjang mengambang — sejajar dengan lebar katalog */}
+      {/* Bilah keranjang mengambang — sejajar dengan frame HP */}
       {canOrder && cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] p-4 md:max-w-[1360px] md:px-6">
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] p-4">
           <Link
             to="/keranjang"
-            className="flex min-h-[56px] items-center justify-between rounded-[16px] bg-terakota-700 px-4 py-3 text-kertas shadow-lift transition-colors hover:bg-terakota-800"
+            className="flex min-h-[58px] items-center justify-between rounded-[8px] bg-kopi-950 px-4 py-3 text-white shadow-lift transition-colors hover:bg-kopi-900"
           >
             <div>
-              <p className="text-xs font-medium text-terakota-100">{cartCount} item dipilih</p>
+              <p className="text-xs font-medium text-kopi-300">{cartCount} item dipilih</p>
               <p className="text-[16px] font-bold tabular-nums">{formatRupiah(total)}</p>
             </div>
             <span className="inline-flex items-center gap-2 text-[14px] font-semibold">
-              Lihat keranjang
-              <ShoppingBag strokeWidth={1.75} className="size-4" aria-hidden="true" />
+              Lihat pesanan
+              <ShoppingBag strokeWidth={1.75} className="size-4 text-emas" aria-hidden="true" />
             </span>
           </Link>
         </div>
       )}
 
+      <FloatingAssistantButton
+        onOpen={() => setAssistantOpen(true)}
+        hasCart={canOrder && cartCount > 0}
+        hidden={assistantOpen || Boolean(selectedDish)}
+        containerRef={containerRef}
+      />
       <DishDetailSheet item={selectedDish} onClose={() => setSelectedDish(null)} canOrder={canOrder} />
       <AssistantSheet open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </div>

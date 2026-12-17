@@ -8,12 +8,18 @@ import {
   ConfirmSheet,
   Loading,
   MenuThumb,
+  PageHeader,
+  Segmented,
   Sheet,
+  Switch,
+  btn,
   btnPrimary,
   btnSecondary,
-  card,
+  categoryOptions,
   cx,
+  iconBtn,
   input,
+  panel,
 } from '../../components/ui';
 
 const TAG_OPTIONS = [
@@ -97,7 +103,7 @@ function MenuFormSheet({ initial, open, onClose }) {
             height={72}
           />
           <div>
-            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-kopi-200 bg-kertas px-3.5 text-xs font-semibold text-kopi-800 hover:bg-kopi-100">
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[8px] bg-(--staff-track) px-3.5 text-xs font-semibold text-kopi-800 hover:bg-kopi-100">
               <ImagePlus strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
               Ganti foto hidangan
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} className="sr-only" />
@@ -172,7 +178,7 @@ function MenuFormSheet({ initial, open, onClose }) {
           />
         </div>
 
-        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[12px] border border-kopi-200 bg-kopi-50 px-3.5 py-2.5 text-sm font-medium text-kopi-900">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[8px] bg-(--staff-track) px-3.5 py-2.5 text-sm font-medium text-kopi-900">
           <input
             type="checkbox"
             checked={hasPanasEs}
@@ -218,12 +224,12 @@ function MenuFormSheet({ initial, open, onClose }) {
         </label>
 
         {error && (
-          <p className="rounded-[10px] border border-[#f5c7c2] bg-[#fdf1f0] px-3.5 py-2 text-xs font-medium text-[#b42318]" role="alert">
+          <p className="rounded-[8px] bg-[#fdf1f0] px-3.5 py-2 text-xs font-medium text-[#b42318]" role="alert">
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-kopi-200 pt-4">
+        <div className="flex justify-end gap-2 border-t border-(--staff-line) pt-4">
           <button type="button" onClick={onClose} className={btnSecondary}>
             Batal
           </button>
@@ -261,42 +267,16 @@ export default function MenuAdminPage() {
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-4 border-b border-kopi-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-[32px] font-bold leading-tight tracking-[-0.02em] text-kopi-950">
-            Kelola Menu
-          </h1>
-          <p className="mt-1 text-sm text-kopi-600">
-            {menu?.length ?? 0} menu terdaftar · {availableCount} tersedia hari ini. Perubahan langsung tampil di HP pelanggan.
-          </p>
-        </div>
-        <button type="button" onClick={() => setAdding(true)} className={btnPrimary}>
+      <PageHeader title="Menu" subtitle={`${availableCount} dari ${menu?.length ?? 0} menu tersedia hari ini`}>
+        <button type="button" onClick={() => setAdding(true)} className={cx(btn, 'bg-kopi-950 text-white hover:bg-kopi-800')}>
           <Plus strokeWidth={1.75} className="size-4" aria-hidden="true" />
           Tambah menu
         </button>
-      </header>
+      </PageHeader>
 
-      {/* Cari & filter kategori */}
-      <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {[{ id: 'semua', shortName: 'Semua' }, ...categories].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCat(c.id)}
-              className={cx(
-                'min-h-[42px] shrink-0 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors',
-                cat === c.id
-                  ? 'border-terakota-700 bg-terakota-700 text-kertas'
-                  : 'border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-100',
-              )}
-            >
-              {c.shortName}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full lg:max-w-xs">
+      <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <Segmented label="Kategori menu" options={categoryOptions(categories)} value={cat} onChange={setCat} />
+        <div className="relative w-full xl:max-w-[280px]">
           <Search
             strokeWidth={1.75}
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-kopi-500"
@@ -311,68 +291,76 @@ export default function MenuAdminPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari menu…"
-            className={cx(input, 'pl-10')}
+            className={cx(input, 'bg-white pl-10')}
           />
         </div>
       </div>
 
-      {/* Daftar menu responsif */}
-      <section className={cx(card, 'mt-5 overflow-hidden')}>
-        <ul className="divide-y divide-kopi-100">
-          {filtered.map((item) => {
-            const catLabel = categories.find((c) => c.id === item.category)?.shortName ?? item.category;
-            return (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:flex-nowrap"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <MenuThumb item={item} className="size-[52px]" width={52} height={52} />
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-kopi-950">{item.name}</p>
-                    <p className="mt-0.5 text-xs text-kopi-600">
-                      {catLabel} · <span className="font-semibold tabular-nums text-terakota-700">{formatRupiah(item.price)}</span>
-                      {item.option ? ` · ${item.option.choices.map((c) => c.name).join('/')}` : ''}
-                    </p>
+      <section className={cx(panel, 'mt-4 overflow-hidden')}>
+        <div className="hidden grid-cols-[1fr_120px_110px_96px] items-center gap-4 border-b border-(--staff-line) bg-kopi-50/60 px-4 py-2.5 text-[12px] font-medium text-kopi-600 md:grid">
+          <span>Menu</span>
+          <span className="text-right">Harga</span>
+          <span>Tersedia</span>
+          <span className="sr-only">Aksi</span>
+        </div>
+        {filtered.length === 0 ? (
+          <p className="py-12 text-center text-sm text-kopi-600">Menu tidak ditemukan.</p>
+        ) : (
+          <ul className="divide-y divide-(--staff-line)">
+            {filtered.map((item) => {
+              const catLabel = categories.find((c) => c.id === item.category)?.shortName ?? item.category;
+              return (
+                <li
+                  key={item.id}
+                  className="grid grid-cols-[1fr_auto_auto] items-center gap-x-1 px-3 py-2.5 transition-colors hover:bg-kopi-50/50 sm:px-4 md:grid-cols-[1fr_120px_110px_96px] md:gap-4"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MenuThumb
+                      item={item}
+                      className={cx('size-[48px] rounded-[8px]!', !item.available && 'grayscale opacity-60')}
+                      width={48}
+                      height={48}
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold text-kopi-950">{item.name}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-kopi-500">
+                        {catLabel}
+                        {item.option ? ` · ${item.option.choices.map((c) => c.name).join('/')}` : ''}
+                        <span className="md:hidden"> · {formatRupiah(item.price)}</span>
+                      </p>
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleAvailable(item)}
-                    className={cx(
-                      'min-h-[44px] rounded-[10px] border px-3 text-xs font-semibold transition-colors',
-                      item.available
-                        ? 'border-[#c2e4cc] bg-[#edf7f0] text-[#166534] hover:bg-[#dff2e5]'
-                        : 'border-kopi-200 bg-kopi-100 text-kopi-700 hover:bg-kopi-200',
-                    )}
-                  >
-                    {item.available ? 'Tersedia' : 'Habis'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEditing(item)}
-                    className="grid size-[44px] place-items-center rounded-[10px] border border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-100"
-                    aria-label={`Ubah ${item.name}`}
-                  >
-                    <Pencil strokeWidth={1.75} className="size-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(item)}
-                    className="grid size-[44px] place-items-center rounded-[10px] border border-[#f5c7c2] bg-[#fdf1f0] text-[#b42318] hover:bg-[#fbe2df]"
-                    aria-label={`Hapus ${item.name}`}
-                  >
-                    <Trash2 strokeWidth={1.75} className="size-4" />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <span className="hidden text-right text-[14px] font-semibold tabular-nums text-kopi-950 md:block">
+                    {formatRupiah(item.price)}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Switch
+                      checked={item.available}
+                      onChange={() => toggleAvailable(item)}
+                      label={`${item.name} tersedia`}
+                    />
+                    <span className={cx('hidden text-[12px] font-medium md:inline', item.available ? 'text-kopi-600' : 'text-[#b42318]')}>
+                      {item.available ? 'Ya' : 'Habis'}
+                    </span>
+                  </span>
+                  <div className="flex items-center md:justify-end">
+                    <button type="button" onClick={() => setEditing(item)} className={iconBtn} aria-label={`Ubah ${item.name}`}>
+                      <Pencil strokeWidth={1.75} className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      className={cx(iconBtn, 'hover:bg-[#fdf1f0] hover:text-[#b42318]')}
+                      aria-label={`Hapus ${item.name}`}
+                    >
+                      <Trash2 strokeWidth={1.75} className="size-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {adding && <MenuFormSheet open onClose={() => setAdding(false)} />}

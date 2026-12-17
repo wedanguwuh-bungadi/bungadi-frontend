@@ -64,7 +64,7 @@ function TablePicker({ onPick }) {
               key={t.code}
               type="button"
               onClick={() => onPick(t)}
-              className="flex min-h-[48px] flex-col items-center justify-center rounded-[12px] border border-kopi-200 bg-kertas px-2 py-2 text-center transition-colors hover:border-terakota-400 hover:bg-terakota-50"
+              className="flex min-h-[48px] flex-col items-center justify-center rounded-[6px] border border-kopi-200 bg-kertas px-2 py-2 text-center transition-colors hover:border-kopi-500"
             >
               <span className="text-sm font-semibold text-kopi-900">{t.code}</span>
               <span className="truncate text-xs text-kopi-600">{t.name.replace(', lantai 2', '')}</span>
@@ -92,7 +92,7 @@ export function ScanPage() {
       <div className="flex items-center justify-between">
         <Link
           to="/"
-          className="grid size-[44px] -ml-2 place-items-center rounded-full text-kopi-700 hover:bg-kopi-100"
+          className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
           aria-label="Kembali ke beranda"
         >
           <ArrowLeft strokeWidth={1.75} className="size-5" />
@@ -101,37 +101,36 @@ export function ScanPage() {
         <span className="w-[44px]" aria-hidden="true" />
       </div>
 
-      {/* Ilustrasi kartu QR meja (dekoratif, aria-hidden) */}
-      <div
-        aria-hidden="true"
-        className="mt-5 flex h-[230px] items-center justify-center rounded-[20px] border border-kopi-200 bg-kertas-tua"
-      >
-        <div className="flex w-[160px] flex-col items-center rounded-[16px] border border-kopi-200 bg-kertas px-4 py-4 shadow-soft">
-          <p className="font-display text-[15px] font-bold text-kopi-900">Bu Ngadi</p>
-          <div className="mt-2 rounded-[10px] border border-kopi-100 p-1.5">
-            <QRCodeSVG value={`${window.location.origin}/meja/M03`} size={96} fgColor="#221b15" />
+      {/* Contoh kartu QR meja (dekoratif) */}
+      <div aria-hidden="true" className="mt-6 flex justify-center">
+        <div className="w-[260px] rounded-[10px] bg-kopi-950 p-4 text-white">
+          <div className="flex items-end gap-4">
+            <span className="rounded-[6px] bg-white p-2">
+              <QRCodeSVG value={`${window.location.origin}/meja/M03`} size={92} fgColor="#16120f" />
+            </span>
+            <span className="pb-1">
+              <span className="block font-display text-[26px] leading-none">Meja 3</span>
+              <span className="mt-1 block text-[12px] text-white/60">Kode M03</span>
+            </span>
           </div>
-          <p className="mt-2 text-xs font-semibold text-kopi-800">Meja 3</p>
         </div>
       </div>
 
-      <h1 className="mt-6 font-display text-[32px] font-bold leading-tight text-kopi-950">
+      <h1 className="mt-8 font-display text-[32px] leading-tight text-kopi-950">
         Scan QR di mejamu
       </h1>
       <p className="mt-1.5 text-[14px] leading-relaxed text-kopi-600">
-        Pesan langsung dari meja tanpa antre di kasir. Nomor meja tercatat otomatis dari kartu QR.
+        Pesan dari meja tanpa antre di kasir. Nomor meja langsung tercatat dari kartu QR.
       </p>
 
-      <ol className="mt-5 space-y-2.5 text-[14px] text-kopi-800">
+      <ol className="mt-5 divide-y divide-kopi-100 border-y border-kopi-200 text-[14px] text-kopi-800">
         {[
           'Buka kamera HP atau pemindai QR bawaan.',
           'Arahkan ke kode QR di kartu kecil meja.',
           'Ketuk tautan yang muncul untuk membuka menu.',
         ].map((step, i) => (
-          <li key={step} className="flex items-center gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-terakota-100 text-xs font-semibold text-terakota-800">
-              {i + 1}
-            </span>
+          <li key={step} className="flex items-baseline gap-3 py-2.5">
+            <span className="w-4 shrink-0 font-display text-[18px] leading-none tabular-nums text-terakota-700">{i + 1}</span>
             <span>{step}</span>
           </li>
         ))}
@@ -148,7 +147,7 @@ export function ScanPage() {
       </div>
 
       {showPicker && (
-        <section aria-label="Pilih nomor meja manual" className="mt-4 rounded-[16px] border border-kopi-200 bg-kopi-50 p-4">
+        <section aria-label="Pilih nomor meja manual" className="mt-4 rounded-[8px] border border-kopi-200 bg-kertas p-4">
           <p className="text-sm font-semibold text-kopi-900">Pilih atau ketik kode meja</p>
           <p className="mt-0.5 text-xs text-kopi-600">Kode tercetak di bawah QR meja, misalnya M01–M12.</p>
           <TablePicker onPick={pickTable} />
@@ -192,10 +191,8 @@ export function TableEntryPage() {
   return (
     <div className="flex min-h-dvh flex-col px-5 pt-6 pb-8">
       <div className="flex flex-col items-center text-center">
-        <div className="grid size-14 place-items-center rounded-2xl bg-[#fdf1f0] text-[#b42318]">
-          <TriangleAlert strokeWidth={1.75} className="size-7" aria-hidden="true" />
-        </div>
-        <h1 className="mt-4 font-display text-[30px] font-bold leading-tight text-kopi-950">
+        <TriangleAlert strokeWidth={1.5} className="size-8 text-[#b42318]" aria-hidden="true" />
+        <h1 className="mt-4 font-display text-[30px] leading-tight text-kopi-950">
           Kode meja tidak dikenal
         </h1>
         <p className="mt-2 max-w-[32ch] text-sm leading-relaxed text-kopi-600">
@@ -203,7 +200,7 @@ export function TableEntryPage() {
         </p>
       </div>
 
-      <section aria-label="Pilih meja pengganti" className="mt-6 rounded-[16px] border border-kopi-200 bg-kopi-50 p-4">
+      <section aria-label="Pilih meja pengganti" className="mt-6 rounded-[8px] border border-kopi-200 bg-kertas p-4">
         <p className="text-sm font-semibold text-kopi-900">Pilih nomor meja yang sesuai</p>
         <TablePicker onPick={pickTable} />
       </section>
