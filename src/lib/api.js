@@ -5,6 +5,7 @@ import { generateSalesHistory } from '../data/salesSample';
 import { historyToRows } from '../utils/dailyReport';
 import { summarizeSales } from '../utils/salesSummary';
 import { createId } from '../utils/format';
+import { nextPaidAt } from '../utils/order';
 
 const KEY = {
   menu: 'bungadi.v5.menu',
@@ -358,6 +359,7 @@ export async function createOrder({
     cashierName,
     packagingType: isTakeaway ? packagingType || 'Kemasan Standar + Kantong Ramah Lingkungan' : null,
     createdAt: now,
+    paidAt: paymentStatus === 'lunas' ? now : null,
     statusHistory: [{ status: 'diterima', at: now }],
   };
   const currentOrders = seedDemoOrdersIfEmpty();
@@ -420,6 +422,7 @@ export async function setPaymentStatus(id, paymentStatus, extra = {}) {
   return updateOrder(id, (o) => ({
     ...o,
     paymentStatus,
+    paidAt: nextPaidAt(o, paymentStatus, new Date().toISOString()),
     ...extra,
   }));
 }

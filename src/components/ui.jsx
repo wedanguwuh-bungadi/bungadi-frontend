@@ -468,12 +468,12 @@ export function useDropColumn(onDrop) {
 
 // Isi kartu pesanan yang sama untuk kasir & dapur: kode + timer, meja, jenis + nama.
 // `large` untuk dapur: dibaca sambil berdiri, bukan dari dekat.
-export function OrderHead({ order, now, hoverTitle = false, large = false }) {
+export function OrderHead({ order, now, since, hoverTitle = false, large = false }) {
   return (
     <>
       <span className={cx('flex items-center justify-between gap-2 tabular-nums text-kopi-500', large ? 'text-[15px]' : 'text-[12px]')}>
         <span className="font-semibold text-kopi-600">#{order.code}</span>
-        <OrderTimer createdAt={order.createdAt} now={now} className={large && 'h-9! px-3! text-[17px]!'} />
+        <OrderTimer createdAt={since ?? order.createdAt} now={now} className={large && 'h-9! px-3! text-[17px]!'} />
       </span>
       <span
         className={cx(

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elapsedLabel, groupPortionNotes } from './order.js';
+import { elapsedLabel, groupPortionNotes, kitchenSince, nextPaidAt } from './order.js';
 
 const t0 = '2026-01-01T10:00:00Z';
 const base = new Date(t0).getTime();
@@ -19,4 +19,16 @@ test('groupPortionNotes: porsi bercatatan sama digabung, tanpa catatan di depan'
   assert.deepEqual(groupPortionNotes(3, ['tanpa es', '', ' ']), [{ qty: 2, note: '' }, { qty: 1, note: 'tanpa es' }]);
   assert.deepEqual(groupPortionNotes(2, ['gula dikit', 'gula dikit', 'sisa dari qty lama']), [{ qty: 2, note: 'gula dikit' }]);
   assert.deepEqual(groupPortionNotes(2), [{ qty: 2, note: '' }]);
+});
+
+test('nextPaidAt: pelunasan terakhir dipakai, kecuali pesanan sudah diracik', () => {
+  const a = '2026-12-18T03:00:00.000Z';
+  const b = '2026-12-18T03:20:00.000Z';
+  const order = (status, paymentStatus, paidAt) => ({ status, paymentStatus, paidAt });
+  assert.equal(nextPaidAt(order('diterima', 'belum_bayar', null), 'lunas', a), a);
+  assert.equal(nextPaidAt(order('diterima', 'lunas', a), 'lunas', b), a);
+  assert.equal(nextPaidAt(order('diterima', 'belum_bayar', a), 'lunas', b), b);
+  assert.equal(nextPaidAt(order('diproses', 'belum_bayar', a), 'lunas', b), a);
+  assert.equal(kitchenSince({ createdAt: a }), a);
+  assert.equal(kitchenSince({ createdAt: a, paidAt: b }), b);
 });

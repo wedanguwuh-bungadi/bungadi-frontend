@@ -4,7 +4,7 @@ import { Bell, BellOff, CookingPot, Inbox, LogOut, Undo2 } from 'lucide-react';
 import { getStaffSession, logoutStaff, updateOrderStatus } from '../../lib/api';
 import { useNow, useOnline, useOrders } from '../../lib/hooks';
 import { formatTime } from '../../utils/format';
-import { ORDER_STATUS, isPaid } from '../../utils/order';
+import { ORDER_STATUS, isPaid, kitchenSince } from '../../utils/order';
 import { Loading, OrderHead, OrderItemList, cx, dragCard, orderTone, useDropColumn } from '../../components/ui';
 import { playSoftChime } from './chime';
 
@@ -28,7 +28,7 @@ function KitchenCard({ order, now, col, onMove }) {
   return (
     <article {...dragCard(order)} className={cx('rounded-[12px] border px-4 pt-3.5 pb-3', isPaid(order) && 'cursor-grab active:cursor-grabbing', 'shadow-[0_1px_2px_rgb(21_17_13/0.05)]', orderTone(order))}>
       <div>
-        <OrderHead order={order} now={now} large />
+        <OrderHead order={order} now={now} since={kitchenSince(order)} large />
       </div>
       <OrderItemList items={order.items} className="mt-4" large />
 
@@ -77,7 +77,7 @@ export default function KitchenPage() {
     () =>
       (orders ?? [])
         .filter(inKitchen)
-        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+        .sort((a, b) => new Date(kitchenSince(a)) - new Date(kitchenSince(b))),
     [orders],
   );
 

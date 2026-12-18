@@ -140,6 +140,15 @@ export const ORDER_LATE_MINUTES = 45;
 // Pesanan baru boleh diproses/digeser setelah lunas
 export const isPaid = (order) => order.paymentStatus === 'lunas';
 
+// Waktu lunas. Koreksi bayar saat pesanan sudah diracik tidak mengulang timer dapur.
+export const nextPaidAt = (order, paymentStatus, nowIso) => {
+  if (paymentStatus !== 'lunas') return order.paidAt ?? null;
+  return order.paidAt && (isPaid(order) || order.status !== 'diterima') ? order.paidAt : nowIso;
+};
+
+// Dapur menerima pesanan saat lunas; pesanan lama tanpa paidAt memakai waktu pesan
+export const kitchenSince = (order) => order.paidAt ?? order.createdAt;
+
 export function elapsedLabel(createdAt, now) {
   const sec = Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 1000));
   const late = sec >= ORDER_LATE_MINUTES * 60;
