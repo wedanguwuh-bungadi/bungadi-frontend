@@ -26,8 +26,6 @@ export default function CartPage() {
     setItemNote,
     customerName,
     setCustomerName,
-    draftNote,
-    setDraftNote,
   } = useSession();
   const { data: menu, loading } = useMenu();
   const [nameError, setNameError] = useState('');
@@ -167,20 +165,6 @@ export default function CartPage() {
             <Plus strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
             Tambah menu lain
           </Link>
-
-          <div className="mt-5">
-            <label htmlFor="order-note" className="block text-[14px] font-semibold text-kopi-900">
-              Catatan untuk dapur / kasir (opsional)
-            </label>
-            <input
-              id="order-note"
-              type="text"
-              value={draftNote}
-              onChange={(e) => setDraftNote(e.target.value)}
-              placeholder="Contoh: kami rombongan 12 orang, minta diantar bersamaan"
-              className={cx(input, 'mt-2')}
-            />
-          </div>
 
           {/* Bilah bawah lanjut ke halaman Pilih Pembayaran */}
           <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">

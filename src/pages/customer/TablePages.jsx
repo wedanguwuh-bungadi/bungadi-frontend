@@ -67,7 +67,7 @@ function TablePicker({ onPick }) {
               className="flex min-h-[48px] flex-col items-center justify-center rounded-[6px] border border-kopi-200 bg-kertas px-2 py-2 text-center transition-colors hover:border-kopi-500"
             >
               <span className="text-sm font-semibold text-kopi-900">{t.code}</span>
-              <span className="truncate text-xs text-kopi-600">{t.name.replace(', lantai 2', '')}</span>
+              <span className="truncate text-xs text-kopi-600">{t.name}</span>
             </button>
           ))}
         </div>

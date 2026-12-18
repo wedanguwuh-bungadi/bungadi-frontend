@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bean, Coffee, Cookie, CookingPot, CupSoda, Leaf, LoaderCircle, Minus, Plus, Soup, WifiOff, X } from 'lucide-react';
-import { ORDER_STATUS, PAYMENT_STATUS } from '../utils/order';
+import { ORDER_STATUS, PAYMENT_STATUS, elapsedLabel, isPaid, lineName } from '../utils/order';
 import { categoryDefaultImage } from '../data/menu';
 
 export const cx = (...classes) => classes.filter(Boolean).join(' ');
@@ -390,3 +390,128 @@ export const categoryOptions = (categories, withAll = true) => [
   ...categories.map((c) => ({ id: c.id, label: c.shortName, img: c.icon })),
 ];
 
+
+// Lama pesanan sejak masuk: hijau → oranye (≥30 menit) → merah berdenyut (≥45 menit).
+// Warna pakai hex supaya tidak ikut terbalik di kartu gelap (.ticket-dark).
+const TIMER_TONE = {
+  ok: { box: 'bg-[#e8f5ec] text-[#166534] ring-[#b9e0c4]', dot: 'bg-[#22c55e]' },
+  warn: { box: 'bg-[#ffedd5] text-[#9a3412] ring-[#fdba74]', dot: 'bg-[#f97316]' },
+  late: { box: 'bg-[#c81e1e] text-[#fff] ring-[#ef4444]/50', dot: 'bg-[#fff]' },
+};
+
+export function OrderTimer({ createdAt, now, className }) {
+  const { text, late, warn } = elapsedLabel(createdAt, now);
+  const tone = TIMER_TONE[late ? 'late' : warn ? 'warn' : 'ok'];
+  return (
+    <span
+      className={cx(
+        'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold tabular-nums ring-1',
+        tone.box,
+        late && 'shadow-[0_0_0_3px_rgb(200_30_30/0.18)]',
+        className,
+      )}
+      title={late ? 'Pesanan sudah menunggu terlalu lama' : 'Lama menunggu'}
+    >
+      <span className="relative flex size-2" aria-hidden="true">
+        {late && <span className={cx('absolute inset-0 animate-ping rounded-full opacity-75 motion-reduce:hidden', tone.dot)} />}
+        <span className={cx('relative size-2 rounded-full', tone.dot)} />
+      </span>
+      {text}
+      {late && <span className="sr-only"> (terlambat)</span>}
+    </span>
+  );
+}
+
+// Warna kartu: bungkus (take away) = versi gelap kartu meja (lihat .ticket-dark di index.css)
+export const isTakeaway = (order) => order.orderType === 'bungkus';
+export const orderTone = (order) =>
+  isTakeaway(order) ? 'ticket-dark' : 'border-(--staff-line) bg-white';
+
+export function OrderTypeTag({ order, large = false }) {
+  const size = large ? 'text-[14px]' : 'text-[11px]';
+  return isTakeaway(order) ? (
+    <span className={cx('rounded-[5px] bg-emas px-1.5 py-px font-semibold text-[#1c1611]', size)}>Bungkus</span>
+  ) : (
+    <span className={cx('rounded-[5px] bg-kopi-100 px-1.5 py-px font-semibold text-kopi-800', size)}>Makan di tempat</span>
+  );
+}
+
+// Geser kartu antar kolom status (HTML5 drag & drop; tombol tetap ada untuk layar sentuh)
+export const dragCard = (order) => ({
+  draggable: isPaid(order),
+  onDragStart: (e) => {
+    e.dataTransfer.setData('text/order-id', order.id);
+    e.dataTransfer.effectAllowed = 'move';
+  },
+});
+
+export function useDropColumn(onDrop) {
+  const [over, setOver] = useState(null);
+  const props = (status) => ({
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes('text/order-id')) return;
+      e.preventDefault();
+      setOver(status);
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setOver(null);
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      setOver(null);
+      const id = e.dataTransfer.getData('text/order-id');
+      if (id) onDrop(id, status);
+    },
+  });
+  return [over, props];
+}
+
+// Isi kartu pesanan yang sama untuk kasir & dapur: kode + timer, meja, jenis + nama.
+// `large` untuk dapur: dibaca sambil berdiri, bukan dari dekat.
+export function OrderHead({ order, now, hoverTitle = false, large = false }) {
+  return (
+    <>
+      <span className={cx('flex items-center justify-between gap-2 tabular-nums text-kopi-500', large ? 'text-[15px]' : 'text-[12px]')}>
+        <span className="font-semibold text-kopi-600">#{order.code}</span>
+        <OrderTimer createdAt={order.createdAt} now={now} className={large && 'h-9! px-3! text-[17px]!'} />
+      </span>
+      <span
+        className={cx(
+          'mt-1 block font-semibold leading-snug text-kopi-950',
+          large ? 'text-[24px]' : 'text-[17px]',
+          hoverTitle && 'group-hover:underline group-hover:underline-offset-4',
+        )}
+      >
+        {order.tableName}
+      </span>
+      <span className={cx('mt-0.5 flex flex-wrap items-center gap-1.5 text-kopi-600', large ? 'text-[16px]' : 'text-[13px]')}>
+        <OrderTypeTag order={order} large={large} />
+        {order.customerName}
+      </span>
+    </>
+  );
+}
+
+// Daftar item; catatan diawali "+" supaya terbaca sebagai permintaan tambahan untuk porsi itu
+export function OrderItemList({ items, className, large = false }) {
+  return (
+    <ul className={cx(large ? 'space-y-2.5 text-[20px] font-medium text-kopi-950' : 'space-y-1.5 text-[14px] text-kopi-800', className)}>
+      {items.map((it, idx) => (
+        <li key={`${it.menuId}-${it.choiceId}-${idx}`} className="flex gap-2.5">
+          <span
+            className={cx(
+              'grid shrink-0 place-items-center rounded-[6px] bg-kopi-50 px-1 font-semibold tabular-nums text-kopi-950',
+              large ? 'h-9 min-w-9 text-[20px]' : 'h-6 min-w-6 text-[12px]',
+            )}
+          >
+            {it.qty}
+          </span>
+          <span className="pt-0.5 leading-snug">
+            {lineName(it)}
+            {it.note && <span className={cx('block font-medium text-terakota-700', large ? 'text-[17px]' : 'text-[12px]')}>+ {it.note}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

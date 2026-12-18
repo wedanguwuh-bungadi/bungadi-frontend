@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import { loginStaff } from '../lib/api';
 import { site } from '../data/site';
+import { STAFF_HOME } from '../components/layouts';
 import { Logo, btn, cx, input, panel } from '../components/ui';
 
 export default function StaffLoginPage() {
@@ -11,6 +12,7 @@ export default function StaffLoginPage() {
 
   const [username, setUsername] = useState('kasir1');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,7 +22,7 @@ export default function StaffLoginPage() {
     setError('');
     try {
       const session = await loginStaff({ username, password });
-      const dest = location.state?.from || (session.role === 'admin' ? '/admin' : '/kasir');
+      const dest = location.state?.from || STAFF_HOME[session.role];
       navigate(dest, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -74,7 +76,7 @@ export default function StaffLoginPage() {
             Masuk untuk staf
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-kopi-600">
-            Untuk kasir dan pemilik. Pelanggan cukup scan QR di meja.
+            Untuk kasir, dapur, dan pemilik. Pelanggan cukup scan QR di meja.
           </p>
 
           <form onSubmit={submit} className="mt-6 space-y-4">
@@ -89,7 +91,7 @@ export default function StaffLoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="kasir1 atau admin"
+                placeholder="kasir1, dapur1, atau admin"
                 className={`${input} mt-1.5`}
               />
             </div>
@@ -98,16 +100,27 @@ export default function StaffLoginPage() {
               <label htmlFor="staff-pass" className="block text-sm font-semibold text-kopi-800">
                 Kata sandi
               </label>
+              <div className="relative mt-1.5">
               <input
                 id="staff-pass"
-                type="password"
+                type={showPass ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan kata sandi staf"
-                className={`${input} mt-1.5`}
+                className={`${input} pr-12`}
               />
+              <button
+                type="button"
+                onClick={() => setShowPass((v) => !v)}
+                aria-label={showPass ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                aria-pressed={showPass}
+                className="absolute inset-y-0 right-0 grid w-12 place-items-center text-kopi-500 hover:text-kopi-950"
+              >
+                {showPass ? <EyeOff strokeWidth={1.75} className="size-[18px]" /> : <Eye strokeWidth={1.75} className="size-[18px]" />}
+              </button>
+              </div>
             </div>
 
             {error && (
@@ -131,9 +144,12 @@ export default function StaffLoginPage() {
             <p className="mt-1 text-xs text-kopi-600">
               Sandi: <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-kopi-900">bungadi2026</code>
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2">
               <button type="button" onClick={() => quickFill('kasir1')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
                 Isi akun kasir
+              </button>
+              <button type="button" onClick={() => quickFill('dapur1')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
+                Isi akun dapur
               </button>
               <button type="button" onClick={() => quickFill('admin')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
                 Isi akun pemilik

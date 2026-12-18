@@ -49,7 +49,10 @@ const ITEM_WEIGHTS = {
   'soto-ayam': 5,
 };
 
-export function generateSalesHistory(days = 14, now = new Date()) {
+// 60 hari supaya periode 30 hari punya pembanding. Semua halaman harus memakai nilai ini agar angkanya sama.
+export const HISTORY_DAYS = 60;
+
+export function generateSalesHistory(days = HISTORY_DAYS, now = new Date()) {
   const rand = mulberry32(2026);
   const menuEntries = initialMenu.map((m) => [m, ITEM_WEIGHTS[m.id] ?? (m.category === 'tambahan' ? 0.5 : 2)]);
   const sales = [];

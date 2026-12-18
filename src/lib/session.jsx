@@ -10,7 +10,6 @@ const emptySession = {
   cart: {},
   itemNotes: {},
   customerName: '',
-  draftNote: '',
   myOrderIds: [],
 };
 
@@ -83,9 +82,8 @@ export function SessionProvider({ children }) {
         });
         return { cart, itemNotes };
       }),
-    clearCart: () => update(() => ({ cart: {}, itemNotes: {}, draftNote: '' })),
+    clearCart: () => update(() => ({ cart: {}, itemNotes: {} })),
     setCustomerName: (customerName) => update(() => ({ customerName })),
-    setDraftNote: (draftNote) => update(() => ({ draftNote })),
     addMyOrder: (id) => update((s) => ({ myOrderIds: [id, ...s.myOrderIds] })),
   };
 

@@ -230,5 +230,5 @@ export const initialMenu = [
 
 export const initialTables = Array.from({ length: 12 }, (_, i) => {
   const n = i + 1;
-  return { code: `M${String(n).padStart(2, '0')}`, name: `Meja ${n}, lantai 2` };
+  return { code: `M${String(n).padStart(2, '0')}`, name: `Meja ${n}` };
 });

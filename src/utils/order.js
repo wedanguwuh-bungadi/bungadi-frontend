@@ -51,7 +51,7 @@ export const PAYMENT_METHODS = {
     id: 'kasir',
     shortLabel: 'Bayar di Kasir',
     label: 'Bayar di Kasir',
-    subLabel: 'Pesan sekarang, bayar tunai atau QRIS di meja kasir sebelum pulang.',
+    subLabel: 'Pesan sekarang, bayar tunai atau QRIS di kasir supaya pesanan mulai dibuat.',
     badgeText: 'KASIR',
     pillBadge: 'bg-kopi-100 text-kopi-800 ring-kopi-200',
   },
@@ -59,7 +59,7 @@ export const PAYMENT_METHODS = {
     id: 'qris',
     shortLabel: 'QRIS Kedai',
     label: 'QRIS Kedai (Scan dari Meja)',
-    subLabel: 'Scan QRIS dari aplikasi bank atau e-wallet, lalu kasir akan mengonfirmasi pembayaranmu.',
+    subLabel: 'Scan QRIS dari aplikasi bank atau e-wallet, pesanan mulai dibuat setelah lunas.',
     badgeText: 'QRIS',
     pillBadge: 'bg-terakota-50 text-terakota-800 ring-terakota-200',
   },
@@ -88,6 +88,19 @@ export const countItems = (items) => items.reduce((sum, it) => sum + it.qty, 0);
 
 // Kunci keranjang: "menuId", atau "menuId:pilihan" untuk menu dengan pilihan (panas/es, dadar/ceplok)
 export const cartKey = (menuId, choiceId) => (choiceId ? `${menuId}:${choiceId}` : menuId);
+
+// Catatan per porsi → baris pesanan: porsi dengan catatan sama digabung (tanpa catatan lebih dulu)
+// mis. qty 3, ['tanpa es', '', ''] → [{ qty 2, note '' }, { qty 1, note 'tanpa es' }]
+export function groupPortionNotes(qty, notes = []) {
+  const counts = new Map();
+  for (let i = 0; i < qty; i += 1) {
+    const note = (notes[i] ?? '').trim();
+    counts.set(note, (counts.get(note) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([note, n]) => ({ qty: n, note }))
+    .sort((a, b) => (b.note === '') - (a.note === ''));
+}
 
 // Isi keranjang → baris pesanan lengkap dengan pilihan, harga, dan catatan dapur per item
 export function cartLines(menu, cart, itemNotes = {}) {
@@ -118,4 +131,20 @@ export const lineKey = (line) => `${line.menuId}:${line.choiceId ?? ''}`;
 export function priceRange(item) {
   const prices = item.option?.choices.map((c) => c.price ?? item.price) ?? [item.price];
   return [Math.min(...prices), Math.max(...prices)];
+}
+
+// Timer: hijau < 30 menit, oranye 30–45 menit, merah ≥ 45 menit
+export const ORDER_WARN_MINUTES = 30;
+export const ORDER_LATE_MINUTES = 45;
+
+// Pesanan baru boleh diproses/digeser setelah lunas
+export const isPaid = (order) => order.paymentStatus === 'lunas';
+
+export function elapsedLabel(createdAt, now) {
+  const sec = Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 1000));
+  const late = sec >= ORDER_LATE_MINUTES * 60;
+  const warn = !late && sec >= ORDER_WARN_MINUTES * 60;
+  const min = Math.floor(sec / 60);
+  const text = min < 60 ? `${min}:${String(sec % 60).padStart(2, '0')}` : `${Math.floor(min / 60)} jam ${min % 60} mnt`;
+  return { text, late, warn };
 }

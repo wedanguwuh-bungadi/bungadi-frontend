@@ -24,7 +24,7 @@ function deltaText(t, index, totalLen, format) {
   return '• Sama dengan sebelumnya';
 }
 
-// Grafik kolom di atas bidang putih bersih: hijau saat naik, merah saat turun dibanding titik sebelumnya.
+// mode 'trend': hijau saat naik, merah saat turun dibanding titik sebelumnya. mode 'load': netral, puncak ditonjolkan.
 export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'default' }) {
   const [active, setActive] = useState(null);
   const peak = data.reduce((best, d, i) => (d.value > data[best].value ? i : best), 0);
@@ -35,10 +35,12 @@ export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'def
   const ticks = [max, max / 2, 0];
   const trends = classifyTrend(data.map((d) => d.value));
   const isSingle = data.length === 1;
+  // Antar jam bukan naik/turun: cukup tonjolkan jam puncak
+  const isLoad = mode === 'load';
 
   return (
     <figure>
-      {data.length > 1 && (
+      {data.length > 1 && !isLoad && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs font-medium text-kopi-600">
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <span className="inline-flex items-center gap-1.5">
@@ -55,12 +57,12 @@ export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'def
             </span>
           </div>
           <span className="tabular-nums text-kopi-700">
-            {mode === 'load' ? `Puncak ${format(peakVal)}` : `Rata-rata ${format(Math.round(avg))}`}
+            Rata-rata {format(Math.round(avg))}
           </span>
         </div>
       )}
 
-      <div className="rounded-[14px] border border-kopi-100 bg-white px-3.5 pt-6 pb-3.5 sm:px-4 sm:pt-7 sm:pb-4">
+      <div className="pt-6">
         <div className="flex gap-2">
           <div className="relative h-44 w-10 shrink-0 text-right text-xs tabular-nums text-kopi-600">
             {ticks.map((t) => (
@@ -95,7 +97,7 @@ export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'def
                       <span
                         className={cx(
                           'block w-full max-w-7 rounded-t-[5px] transition-all duration-150',
-                          trendBarColor(t.direction, isSingle, active === i),
+                          isLoad ? (i === peak ? 'bg-terakota-700' : 'bg-kopi-300') : trendBarColor(t.direction, isSingle, active === i),
                           active !== null && active !== i && 'opacity-45',
                         )}
                         style={{ height: `${Math.max((d.value / max) * 100, d.value ? 2 : 0)}%` }}
@@ -133,7 +135,7 @@ export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'def
                         >
                           <span className="block text-sm font-bold tabular-nums text-kopi-950">{format(d.value)}</span>
                           <span className="block text-xs text-kopi-600">{d.label}</span>
-                          <span
+                          {!isLoad && <span
                             className={cx(
                               'mt-0.5 block text-[11px] font-semibold tabular-nums',
                               t.direction === 'up'
@@ -144,7 +146,7 @@ export function ColumnChart({ data, format, labelEvery = 1, caption, mode = 'def
                             )}
                           >
                             {deltaText(t, i, data.length, format)}
-                          </span>
+                          </span>}
                         </span>
                       )}
                     </button>

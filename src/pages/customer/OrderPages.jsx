@@ -55,7 +55,8 @@ function QrisPaymentCard({ order }) {
     setBusy(true);
     setError('');
     try {
-      await setPaymentStatus(order.id, 'menunggu_verifikasi');
+      // shortcut: mock gateway — QRIS dianggap lunas begitu pelanggan konfirmasi; ganti dengan webhook Midtrans/Xendit saat ada backend
+      await setPaymentStatus(order.id, 'lunas');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -112,7 +113,7 @@ function QrisPaymentCard({ order }) {
           <ol className="mt-3.5 space-y-1.5 text-xs leading-relaxed text-kopi-700">
             <li>1. Buka mobile banking atau e-wallet, lalu scan kode QRIS di atas.</li>
             <li>2. Pastikan nama penerima <strong>{site.payment.qris.merchantName}</strong> dan nominal pas.</li>
-            <li>3. Setelah selesai, ketuk tombol di bawah agar kasir segera mengonfirmasi.</li>
+            <li>3. Setelah selesai, ketuk tombol di bawah supaya pesanan mulai dibuat.</li>
           </ol>
 
           {error && (
@@ -124,7 +125,7 @@ function QrisPaymentCard({ order }) {
           <div className="mt-4 space-y-2">
             <button type="button" disabled={busy} onClick={requestVerification} className={cx(btnPrimary, 'w-full')}>
               <QrCode strokeWidth={1.75} className="size-4" aria-hidden="true" />
-              {busy ? 'Mengirim konfirmasi…' : 'Saya sudah transfer, konfirmasi ke kasir'}
+              {busy ? 'Memeriksa pembayaran…' : 'Saya sudah bayar'}
             </button>
             <button type="button" disabled={busy} onClick={switchToCashier} className={cx(btnSecondary, 'w-full text-xs')}>
               Ganti ke Bayar di Kasir saja
@@ -253,11 +254,20 @@ export function OrderStatusPage() {
           order.paymentMethod === 'qris' &&
           order.paymentStatus === 'belum_bayar' && <QrisPaymentCard order={order} />}
 
+        {order.status !== 'dibatalkan' && order.paymentMethod === 'kasir' && order.paymentStatus === 'belum_bayar' && (
+          <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
+            <p className="font-semibold">Bayar dulu di kasir, ya</p>
+            <p className="mt-1 text-[13px] leading-relaxed">
+              Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas.
+            </p>
+          </section>
+        )}
+
         {order.status !== 'dibatalkan' && order.paymentStatus === 'menunggu_verifikasi' && (
           <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
             <p className="font-semibold">Menunggu konfirmasi kasir</p>
             <p className="mt-1 text-xs leading-relaxed">
-              Kasir sedang mengecek transfer QRIS-mu. Dapur tetap memproses pesanan, halaman ini ikut berubah sendiri.
+              Kasir sedang mengecek transfer QRIS-mu. Pesanan mulai dibuat setelah lunas, halaman ini ikut berubah sendiri.
             </p>
           </section>
         )}
@@ -266,7 +276,7 @@ export function OrderStatusPage() {
           <section className="flex items-start gap-3 rounded-[8px] border border-[#c2e4cc] bg-[#edf7f0] p-4 text-[#166534]">
             <CheckCircle2 strokeWidth={1.75} className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold">Pembayaran lunas dikonfirmasi kasir</p>
+              <p className="text-sm font-semibold">Pembayaran lunas</p>
               <p className="mt-0.5 text-xs">
                 {paymentMethodLabel(order)}. Terima kasih sudah mampir.
               </p>
@@ -293,11 +303,6 @@ export function OrderStatusPage() {
             ))}
           </ul>
 
-          {order.note && (
-            <p className="mt-3 border-l-2 border-terakota-700 pl-3 text-xs text-kopi-700">
-              Catatan dapur: {order.note}
-            </p>
-          )}
 
           <div className="mt-3 flex items-center justify-between border-t border-kopi-200 pt-3.5">
             <span className="text-sm font-semibold text-kopi-900">Total</span>
@@ -310,9 +315,6 @@ export function OrderStatusPage() {
             <PaymentBadge status={order.paymentStatus} />
             <span className="font-medium text-kopi-700">
               {paymentMethodLabel(order)}
-              {order.paymentMethod === 'kasir' && order.paymentStatus === 'belum_bayar'
-                ? ', bayar sebelum pulang'
-                : ''}
             </span>
           </div>
         </section>

@@ -213,7 +213,8 @@ function readBounds(el) {
 function FloatingAssistantButton({ onOpen, hasCart, hidden, containerRef }) {
   const [pos, setPos] = useState(() => {
     const bounds = readBounds(null);
-    return snapFab(bounds.left + bounds.width, Math.round(bounds.height * 0.72), bounds, hasCart);
+    // Mulai di kiri: sisi kanan berisi tombol Tambah tiap menu
+    return snapFab(bounds.left, Math.round(bounds.height * 0.72), bounds, hasCart);
   });
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(null);

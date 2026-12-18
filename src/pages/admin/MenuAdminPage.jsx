@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ImagePlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { categories, categoryDefaultImage, panasEs } from '../../data/menu';
-import { deleteMenuItem, saveMenuItem } from '../../lib/api';
+import { deleteMenuItem, getSalesSummary, saveMenuItem } from '../../lib/api';
 import { useMenu } from '../../lib/hooks';
 import { formatRupiah } from '../../utils/format';
 import {
@@ -245,7 +246,11 @@ function MenuFormSheet({ initial, open, onClose }) {
 export default function MenuAdminPage() {
   const { data: menu, loading } = useMenu();
   const [query, setQuery] = useState('');
-  const [cat, setCat] = useState('semua');
+  const [cat, setCat] = useState(useLocation().state?.cat ?? 'semua');
+  const [sold, setSold] = useState(null); // menuId → porsi terjual 30 hari
+  useEffect(() => {
+    getSalesSummary(30).then((s) => setSold(new Map(s.topItems.map((i) => [i.menuId, i.qty]))));
+  }, []);
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -253,7 +258,7 @@ export default function MenuAdminPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (menu ?? []).filter((m) => {
-      if (cat !== 'semua' && m.category !== cat) return false;
+      if (cat === 'habis' ? m.available : cat !== 'semua' && m.category !== cat) return false;
       if (!q) return true;
       return m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q);
     });
@@ -264,6 +269,8 @@ export default function MenuAdminPage() {
   if (loading) return <Loading text="Memuat daftar menu…" />;
 
   const availableCount = (menu ?? []).filter((m) => m.available).length;
+  const soldOutCount = (menu?.length ?? 0) - availableCount;
+  const maxSold = Math.max(1, ...(sold?.values() ?? []));
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
@@ -275,7 +282,11 @@ export default function MenuAdminPage() {
       </PageHeader>
 
       <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <Segmented label="Kategori menu" options={categoryOptions(categories)} value={cat} onChange={setCat} />
+        <Segmented label="Kategori menu" options={[
+            ...categoryOptions(categories),
+            ...(soldOutCount > 0 || cat === 'habis' ? [{ id: 'habis', label: 'Habis', count: soldOutCount }] : []),
+          ]}
+          className="xl:shrink-0" value={cat} onChange={setCat} />
         <div className="relative w-full xl:max-w-[280px]">
           <Search
             strokeWidth={1.75}
@@ -297,14 +308,15 @@ export default function MenuAdminPage() {
       </div>
 
       <section className={cx(panel, 'mt-4 overflow-hidden')}>
-        <div className="hidden grid-cols-[1fr_120px_110px_96px] items-center gap-4 border-b border-(--staff-line) bg-kopi-50/60 px-4 py-2.5 text-[12px] font-medium text-kopi-600 md:grid">
+        <div className="hidden grid-cols-[1fr_150px_110px_110px_96px] items-center gap-4 border-b border-(--staff-line) bg-kopi-50/60 px-4 py-2.5 text-[12px] font-medium text-kopi-600 md:grid">
           <span>Menu</span>
+          <span>Terjual 30 hari</span>
           <span className="text-right">Harga</span>
           <span>Tersedia</span>
           <span className="sr-only">Aksi</span>
         </div>
         {filtered.length === 0 ? (
-          <p className="py-12 text-center text-sm text-kopi-600">Menu tidak ditemukan.</p>
+          <p className="py-12 text-center text-sm text-kopi-600">{cat === 'habis' && !query ? 'Tidak ada menu yang habis.' : 'Menu tidak ditemukan.'}</p>
         ) : (
           <ul className="divide-y divide-(--staff-line)">
             {filtered.map((item) => {
@@ -312,7 +324,7 @@ export default function MenuAdminPage() {
               return (
                 <li
                   key={item.id}
-                  className="grid grid-cols-[1fr_auto_auto] items-center gap-x-1 px-3 py-2.5 transition-colors hover:bg-kopi-50/50 sm:px-4 md:grid-cols-[1fr_120px_110px_96px] md:gap-4"
+                  className="grid grid-cols-[1fr_auto_auto] items-center gap-x-1 px-3 py-2.5 transition-colors hover:bg-kopi-50/50 sm:px-4 md:grid-cols-[1fr_150px_110px_110px_96px] md:gap-4"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <MenuThumb
@@ -330,6 +342,12 @@ export default function MenuAdminPage() {
                       </p>
                     </div>
                   </div>
+                  <span className="hidden items-center gap-2.5 md:flex">
+                    <span className="w-8 text-right text-[13px] font-medium tabular-nums text-kopi-800">{sold ? (sold.get(item.id) ?? 0) : '…'}</span>
+                    <span className="h-1.5 flex-1 rounded-full bg-(--staff-track)" aria-hidden="true">
+                      <span className="block h-full rounded-full bg-kopi-600" style={{ width: `${((sold?.get(item.id) ?? 0) / maxSold) * 100}%` }} />
+                    </span>
+                  </span>
                   <span className="hidden text-right text-[14px] font-semibold tabular-nums text-kopi-950 md:block">
                     {formatRupiah(item.price)}
                   </span>

@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Banknote, ChevronLeft, ChevronRight, Download, QrCode } from 'lucide-react';
 import { useOrders } from '../../lib/hooks';
-import { generateSalesHistory } from '../../data/salesSample';
+import { HISTORY_DAYS, generateSalesHistory } from '../../data/salesSample';
 import { formatRupiah } from '../../utils/format';
 import { dailyReport, dayKey, filterRows, historyToRows, shiftDay, toCsv } from '../../utils/dailyReport';
 import { Loading, PageHeader, PaymentBadge, Segmented, StatusBadge, btn, cx, iconBtn, panel } from '../../components/ui';
-
-const HISTORY_DAYS = 30;
 
 const longDate = (day) =>
   new Date(`${day}T12:00:00+07:00`).toLocaleDateString('id-ID', {
@@ -79,9 +78,9 @@ export default function TransactionsPage() {
   const { data: orders, loading } = useOrders();
   const today = dayKey(new Date());
   const [day, setDay] = useState(today);
-  const [filter, setFilter] = useState('semua');
+  const [filter, setFilter] = useState(useLocation().state?.filter ?? 'semua');
 
-  const history = useMemo(() => historyToRows(generateSalesHistory(HISTORY_DAYS)), []);
+  const history = useMemo(() => historyToRows(generateSalesHistory()), []);
   const report = useMemo(() => dailyReport([...(orders ?? []), ...history], day), [orders, history, day]);
   const rows = filterRows(report.list, filter);
   const minDay = shiftDay(today, -HISTORY_DAYS);

@@ -111,12 +111,40 @@
   background-color: var(--staff-canvas);
 }
 
+/* Kartu bungkus = versi gelap kartu meja: palet kopi dibalik, jadi semua utilitas kopi-* ikut terbalik */
+.ticket-dark {
+  --color-kopi-50: #2c241d;
+  --color-kopi-100: #3a3027;
+  --color-kopi-200: #4a3e33;
+  --color-kopi-300: #6d6052;
+  --color-kopi-400: #8f8273;
+  --color-kopi-500: #b3a796;
+  --color-kopi-600: #c9bfb1;
+  --color-kopi-700: #ddd4c7;
+  --color-kopi-800: #ebe4da;
+  --color-kopi-900: #f5f0e9;
+  --color-kopi-950: #fbf8f3;
+  --color-terakota-700: #f0a58a;
+  --staff-line: #3a3027;
+  --staff-track: #2c241d;
+  background-color: #1c1611;
+  border-color: #1c1611;
+  color: var(--color-kopi-900);
+}
+.ticket-dark .text-white { color: #1c1611; }
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    /* Ruang scrollbar selalu disediakan → halaman tidak bergeser saat isi jadi lebih panjang dari layar */
+    scrollbar-gutter: stable;
+    overflow-y: scroll; /* cadangan untuk browser yang belum menghormati scrollbar-gutter di root */
     color-scheme: light;
-    scrollbar-color: var(--color-kopi-300) var(--color-kopi-50);
+  }
+  /* Layar staf: kanvas root disamakan dengan latar staf supaya jalur scrollbar menyatu */
+  html:has(.staff-ui) {
+    background-color: #f3f1ed;
   }
   body {
     @apply bg-kopi-50 font-sans text-kopi-900 antialiased;
@@ -175,5 +203,28 @@
   }
   .no-print {
     display: none !important;
+  }
+}
+
+/* Scrollbar klasik yang selalu tampil (bukan overlay yang hilang sendiri) */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-kopi-300);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-kopi-400);
+}
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: var(--color-kopi-300) transparent;
   }
 }

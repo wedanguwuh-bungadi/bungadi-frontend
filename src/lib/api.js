@@ -2,6 +2,8 @@
 // Ganti isi tiap fungsi dengan fetch ke endpoint backend (Node.js/Express + Socket.io + FastAPI AI) saat backend siap.
 import { initialMenu, initialTables } from '../data/menu';
 import { generateSalesHistory } from '../data/salesSample';
+import { historyToRows } from '../utils/dailyReport';
+import { summarizeSales } from '../utils/salesSummary';
 import { createId } from '../utils/format';
 
 const KEY = {
@@ -9,6 +11,7 @@ const KEY = {
   tables: 'bungadi.v5.tables',
   orders: 'bungadi.v5.orders',
   counter: 'bungadi.v5.counter',
+  settings: 'bungadi.v5.settings',
 };
 
 const STAFF_AUTH_KEY = 'bungadi.v5.staffAuth';
@@ -68,10 +71,9 @@ export async function loginStaff({ username, password }) {
   const cleanUser = username?.trim().toLowerCase();
   const cleanPass = password?.trim();
   const accounts = {
-    kasir1: { username: 'kasir1', name: 'Mbak Sari (Kasir 1)', role: 'kasir' },
-    kasir2: { username: 'kasir2', name: 'Mas Bagus (Kasir 2)', role: 'kasir' },
+    kasir1: { username: 'kasir1', name: 'Mbak Sari (Kasir)', role: 'kasir' },
+    dapur1: { username: 'dapur1', name: 'Mbok Darmi (Dapur)', role: 'dapur' },
     admin: { username: 'admin', name: 'Bu Ngadi (Pemilik)', role: 'admin' },
-    bungadi: { username: 'bungadi', name: 'Pak Alfian (Pemilik)', role: 'admin' },
   };
   const validPass = cleanPass === 'bungadi2026' || cleanPass === '123456' || cleanPass === 'patuk';
   const account = accounts[cleanUser];
@@ -155,10 +157,43 @@ export async function addTable(name) {
   const tables = read(KEY.tables, initialTables);
   const lastNumber = Math.max(0, ...tables.map((t) => Number(t.code.slice(1)) || 0));
   const code = `M${String(lastNumber + 1).padStart(2, '0')}`;
-  const table = { code, name: name?.trim() || `Meja ${lastNumber + 1}, lantai 2` };
+  const table = { code, name: name?.trim() || `Meja ${lastNumber + 1}` };
   write(KEY.tables, [...tables, table]);
   emit('tables');
   return table;
+}
+
+// PATCH /api/tables/:code — nama baru tampil di pesanan berikutnya; kode & QR tetap
+export async function renameTable(code, name) {
+  ensureOnline();
+  const clean = name?.trim();
+  if (!clean) throw new Error('Nama meja tidak boleh kosong.');
+  await wait();
+  write(
+    KEY.tables,
+    read(KEY.tables, initialTables).map((t) => (t.code === code ? { ...t, name: clean } : t)),
+  );
+  emit('tables');
+}
+
+// ---------- Pengaturan kedai (WiFi tamu & alamat QR) ----------
+
+const DEFAULT_SETTINGS = { wifiName: '', wifiPassword: '', qrBaseUrl: '' };
+
+// GET /api/settings
+export async function getSettings() {
+  await wait(60);
+  return { ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) };
+}
+
+// PUT /api/settings
+export async function saveSettings(patch) {
+  ensureOnline();
+  await wait();
+  const next = { ...DEFAULT_SETTINGS, ...read(KEY.settings, {}), ...patch };
+  write(KEY.settings, next);
+  emit('settings');
+  return next;
 }
 
 // DELETE /api/tables/:code
@@ -190,9 +225,9 @@ function seedDemoOrdersIfEmpty() {
       code: 'A27',
       orderType: 'meja',
       tableCode: 'M03',
-      tableName: 'Meja 3, lantai 2',
+      tableName: 'Meja 3',
       customerName: 'Rina',
-      note: 'Wedangnya tidak terlalu manis ya',
+      note: '',
       items: [
         { menuId: 'wedang-uwuh-bungadi', choiceId: 'panas', name: 'Wedang Uwuh Bu Ngadi', choice: 'Panas', price: 10000, qty: 2, note: 'Gula dipisah' },
         { menuId: 'nasi-pecel', choiceId: null, name: 'Nasi Pecel', choice: null, price: 15000, qty: 1, note: '' },
@@ -201,7 +236,7 @@ function seedDemoOrdersIfEmpty() {
       total: 43000,
       status: 'diproses',
       paymentMethod: 'qris',
-      paymentStatus: 'menunggu_verifikasi',
+      paymentStatus: 'lunas',
       createdAt: t1,
       statusHistory: [
         { status: 'diterima', at: t1 },
@@ -213,9 +248,9 @@ function seedDemoOrdersIfEmpty() {
       code: 'A28',
       orderType: 'meja',
       tableCode: 'M05',
-      tableName: 'Meja 5, lantai 2',
+      tableName: 'Meja 5',
       customerName: 'Rombongan Pak Hadi',
-      note: 'Pesanan meja rombongan 6 orang',
+      note: '',
       items: [
         { menuId: 'wedang-uwuh', choiceId: 'panas', name: 'Wedang Uwuh', choice: 'Panas', price: 8000, qty: 4, note: '' },
         { menuId: 'kombucha', choiceId: null, name: 'Kombucha', choice: null, price: 15000, qty: 2, note: '' },
@@ -237,7 +272,7 @@ function seedDemoOrdersIfEmpty() {
       customerName: 'Mas Dimas',
       cashierName: 'Kasir 1',
       packagingType: 'Kemasan Rapat + Kantong Ramah Lingkungan',
-      note: 'Bungkus rapat untuk dibawa perjalanan',
+      note: '',
       items: [
         { menuId: 'madu-jeruk', choiceId: 'panas', name: 'Madu Jeruk', choice: 'Panas', price: 12000, qty: 1, note: '' },
         { menuId: 'kopi-bungadi', choiceId: null, name: 'Kopi Bu Ngadi', choice: null, price: 12000, qty: 1, note: '' },
@@ -396,7 +431,7 @@ function salesRecords(days) {
   const live = read(KEY.orders, [])
     .filter((o) => o.status !== 'dibatalkan')
     .map((o) => ({ at: o.createdAt, items: o.items, total: o.total }));
-  return [...generateSalesHistory(30), ...live].filter((s) => new Date(s.at).getTime() >= since);
+  return [...generateSalesHistory(), ...live].filter((s) => new Date(s.at).getTime() >= since);
 }
 
 // GET /api/analytics/best-sellers?limit=6
@@ -417,57 +452,16 @@ export async function getBestSellers(limit = 6) {
 // GET /api/analytics/summary?days=14
 export async function getSalesSummary(days = 14) {
   await wait(150);
-  const records = salesRecords(days);
-  const byDay = new Map();
-  const byHour = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0 }));
-  const byItem = new Map();
-  let groupOrders = 0;
-
-  for (let d = days - 1; d >= 0; d -= 1) {
-    const date = new Date();
-    date.setDate(date.getDate() - d);
-    byDay.set(date.toDateString(), { date: date.toISOString(), revenue: 0, orders: 0 });
-  }
-  for (const s of records) {
-    const at = new Date(s.at);
-    const day = byDay.get(at.toDateString());
-    if (day) {
-      day.revenue += s.total;
-      day.orders += 1;
-    }
-    byHour[at.getHours()].orders += 1;
-    const itemCount = s.items.reduce((sum, it) => sum + it.qty, 0);
-    if (itemCount >= 6) groupOrders += 1;
-    for (const it of s.items) {
-      const prev = byItem.get(it.menuId) ?? { menuId: it.menuId, name: it.name, qty: 0, revenue: 0 };
-      prev.qty += it.qty;
-      prev.revenue += it.qty * it.price;
-      byItem.set(it.menuId, prev);
-    }
-  }
-
-  const revenue = records.reduce((sum, s) => sum + s.total, 0);
-  const topItems = [...byItem.values()].sort((a, b) => b.qty - a.qty).slice(0, 8);
+  const summary = summarizeSales([...historyToRows(generateSalesHistory()), ...read(KEY.orders, [])], days);
 
   // GET /api/ai/forecast — perkiraan kebutuhan bahan/porsi 7 hari ke depan (slot integrasi Model AI FastAPI)
-  const scale = days > 0 ? 7 / days : 1;
-  const forecast = topItems.slice(0, 5).map((item, idx) => {
+  const scale = 7 / days;
+  const forecast = summary.topItems.slice(0, 5).map((item, idx) => {
     const projected = Math.max(12, Math.round(item.qty * scale * (1.08 - idx * 0.02)));
-    const deltaPct = 6 + ((item.qty + idx * 3) % 11);
-    return { menuId: item.menuId, name: item.name, projectedPortions: projected, deltaPct };
+    return { menuId: item.menuId, name: item.name, projectedPortions: projected };
   });
 
-  return {
-    days,
-    revenue,
-    orders: records.length,
-    groupOrders,
-    averageOrder: records.length ? Math.round(revenue / records.length) : 0,
-    daily: [...byDay.values()],
-    hourly: byHour.filter((h) => h.hour >= 9 && h.hour <= 21),
-    topItems,
-    forecast,
-  };
+  return { ...summary, forecast };
 }
 
 // ---------- Asisten menu (slot integrasi FastAPI + Gemini API tim AI Engineer) ----------

@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Banknote,
   Bell,
   BellOff,
   Check,
   ChefHat,
-  Clock,
-  LayoutDashboard,
   LayoutGrid,
   LogOut,
+  NotebookPen,
   PackageX,
   Plus,
   Printer,
@@ -21,7 +20,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { categories, DRINK_CATEGORIES } from '../../data/menu';
+import { categories } from '../../data/menu';
 import {
   createOrder,
   getStaffSession,
@@ -31,24 +30,31 @@ import {
   updateOrderStatus,
   updateOrderTable,
 } from '../../lib/api';
-import { useMenu, useNow, useOnline, useOrders, useTables } from '../../lib/hooks';
-import { formatRupiah, formatTime, timeAgo } from '../../utils/format';
+import { useMenu, useNow, useOnline, useOrders, useSettings, useTables } from '../../lib/hooks';
+import { formatRupiah, formatTime } from '../../utils/format';
 import {
   ACTIVE_STATUSES,
   ORDER_STATUS,
   cartKey,
+  groupPortionNotes,
   cartLines,
   countItems,
   lineName,
   nextStatus,
   paymentMethodLabel,
   prevStatus,
+  isPaid,
 } from '../../utils/order';
 import {
   ConfirmSheet,
   EmptyState,
   Loading,
   MenuThumb,
+  OrderHead,
+  OrderItemList,
+  orderTone,
+  dragCard,
+  useDropColumn,
   PageHeader,
   PaymentBadge,
   Sheet,
@@ -65,32 +71,12 @@ import {
   input,
   panel,
 } from '../../components/ui';
+import { playSoftChime } from './chime';
 
-function playSoftChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(660, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.45);
-  } catch {
-    // Abaikan jika browser memblokir autoplay audio
-  }
-}
-
-function PrintableReceipt({ order }) {
+function PrintableReceipt({ order, wifi, preview = false }) {
   if (!order) return null;
   return (
-    <div className="print-area hidden print:block print:p-6 print:text-black">
+    <div className={preview ? 'rounded-[10px] border border-dashed border-kopi-300 bg-white p-4 text-black' : 'print-area hidden print:block print:p-6 print:text-black'}>
       <div className="mx-auto max-w-[300px] font-mono text-xs">
         <p className="text-center text-sm font-bold">WEDANG UWUH BU NGADI</p>
         <p className="text-center">Jl. Patuk–Tawang KM 4, Gunungkidul</p>
@@ -108,7 +94,7 @@ function PrintableReceipt({ order }) {
               </span>
               <span>{formatRupiah(it.price * it.qty)}</span>
             </div>
-            {it.note && <p className="text-[10px]">* {it.note}</p>}
+            {it.note && <p className="text-[10px]">  + {it.note}</p>}
           </div>
         ))}
         <hr className="my-2 border-dashed border-black" />
@@ -119,6 +105,13 @@ function PrintableReceipt({ order }) {
         <p className="mt-1">
           Bayar: {paymentMethodLabel(order)} ({order.paymentStatus === 'lunas' ? 'LUNAS' : 'BELUM LUNAS'})
         </p>
+        {wifi?.wifiName && (
+          <>
+            <hr className="my-2 border-dashed border-black" />
+            <p className="text-center">WiFi : {wifi.wifiName}</p>
+            {wifi.wifiPassword && <p className="text-center">Sandi: {wifi.wifiPassword}</p>}
+          </>
+        )}
         <p className="mt-3 text-center">Matur nuwun sampun rawuh!</p>
       </div>
     </div>
@@ -126,54 +119,21 @@ function PrintableReceipt({ order }) {
 }
 
 // Tiket pesanan: kode & waktu, meja besar, item, lalu bayar + aksi
-const ticket = 'rounded-[12px] border bg-white shadow-[0_1px_2px_rgb(21_17_13/0.05)]';
+const ticket = 'rounded-[12px] border shadow-[0_1px_2px_rgb(21_17_13/0.05)]';
 
 function OrderCard({ order, now, onSelect, onAdvance, onTogglePaid, onPrint }) {
   const next = nextStatus(order.status);
   const currentInfo = ORDER_STATUS[order.status] ?? ORDER_STATUS.diterima;
-  const needsQrisCheck = order.paymentStatus === 'menunggu_verifikasi';
-  const isPaid = order.paymentStatus === 'lunas';
+  // QRIS lunas otomatis; kasir hanya mengubah status bayar untuk pesanan bayar di kasir
+  const canTogglePaid = order.paymentMethod !== 'qris';
 
   return (
-    <article className={cx(ticket, needsQrisCheck ? 'border-[#e3b25f]' : 'border-(--staff-line)')}>
+    <article {...dragCard(order)} className={cx(ticket, isPaid(order) && 'cursor-grab active:cursor-grabbing', orderTone(order))}>
       <button type="button" onClick={() => onSelect(order)} className="group block w-full px-4 pt-3.5 text-left">
-        <span className="flex items-center justify-between gap-2 text-[12px] tabular-nums text-kopi-500">
-          <span className="font-semibold text-kopi-600">#{order.code}</span>
-          <span className="inline-flex items-center gap-1">
-            <Clock strokeWidth={1.75} className="size-3.5" aria-hidden="true" />
-            {timeAgo(order.createdAt, now)}
-          </span>
-        </span>
-        <span className="mt-1 block text-[17px] font-semibold leading-snug text-kopi-950 group-hover:underline group-hover:underline-offset-4">
-          {order.tableName}
-        </span>
-        {(order.customerName || order.orderType === 'bungkus') && (
-          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-kopi-600">
-            {order.orderType === 'bungkus' && (
-              <span className="rounded-[5px] bg-kopi-950 px-1.5 py-px text-[11px] font-semibold text-white">Bungkus</span>
-            )}
-            {order.customerName}
-          </span>
-        )}
+        <OrderHead order={order} now={now} hoverTitle />
       </button>
 
-      <ul className="mt-3 space-y-1.5 px-4 text-[14px] text-kopi-800">
-        {order.items.map((it, idx) => (
-          <li key={`${it.menuId}-${it.choiceId}-${idx}`} className="flex gap-2.5">
-            <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[6px] bg-kopi-50 px-1 text-[12px] font-semibold tabular-nums text-kopi-950">
-              {it.qty}
-            </span>
-            <span className="pt-0.5 leading-snug">
-              {lineName(it)}
-              {it.note && <span className="block text-[12px] text-terakota-700">{it.note}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      {order.note && (
-        <p className="mx-4 mt-3 rounded-[8px] bg-[#fdf4e7] px-3 py-2 text-[12px] font-medium text-[#8a450b]">{order.note}</p>
-      )}
+      <OrderItemList items={order.items} className="mt-3 px-4" />
 
       <div className="mx-4 mt-3.5 flex items-center justify-between gap-2 border-t border-(--staff-line) pt-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -183,29 +143,32 @@ function OrderCard({ order, now, onSelect, onAdvance, onTogglePaid, onPrint }) {
         <span className="text-[15px] font-semibold tabular-nums text-kopi-950">{formatRupiah(order.total)}</span>
       </div>
 
-      <div className="flex items-center gap-2 p-3 pt-3">
-        <button
-          type="button"
-          onClick={() => onTogglePaid(order)}
-          className={cx(
-            'min-h-[44px] flex-1 rounded-[8px] px-3 text-[13px] font-semibold transition-colors',
-            needsQrisCheck
-              ? 'bg-[#fdf4e7] text-[#8a450b] hover:bg-[#fae8cc]'
-              : 'bg-(--staff-track) text-kopi-800 hover:bg-kopi-100',
-          )}
-        >
-          {needsQrisCheck ? 'Cek QRIS' : isPaid ? 'Batal lunas' : 'Lunas'}
-        </button>
+      <div className="flex items-center gap-1.5 p-3">
+        {canTogglePaid && (
+          <button
+            type="button"
+            onClick={() => onTogglePaid(order)}
+            className={cx(
+              'min-h-[44px] flex-auto whitespace-nowrap rounded-[8px] px-1 text-[13px] font-semibold transition-colors',
+              isPaid(order)
+                ? 'bg-(--staff-track) text-kopi-800 hover:bg-kopi-100'
+                : 'bg-[#166534] text-[#fff] hover:bg-[#14532d]',
+            )}
+          >
+            {isPaid(order) ? 'Batal lunas' : 'Tandai lunas'}
+          </button>
+        )}
         <button type="button" onClick={() => onPrint(order)} className={cx(iconBtn, 'bg-(--staff-track)')} aria-label={`Cetak struk ${order.code}`}>
           <Printer strokeWidth={1.75} className="size-4" />
         </button>
         {next && (
           <button
             type="button"
+            disabled={!isPaid(order)}
             onClick={() => onAdvance(order, next)}
-            className="min-h-[44px] flex-[1.4] rounded-[8px] bg-kopi-950 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-kopi-800"
+            className="min-h-[44px] flex-auto whitespace-nowrap rounded-[8px] bg-kopi-950 px-1 text-[13px] font-semibold text-white transition-colors hover:bg-kopi-800 disabled:cursor-not-allowed disabled:bg-kopi-200 disabled:text-kopi-600"
           >
-            {currentInfo.action}
+            {isPaid(order) ? currentInfo.action : 'Menunggu bayar'}
           </button>
         )}
       </div>
@@ -263,7 +226,7 @@ function OrderDetailSheet({ order, tables, onClose, onStatus, onPayment, onChang
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">{formatRupiah(it.price * it.qty)}</span>
               </div>
-              {it.note && <p className="mt-0.5 text-xs text-terakota-700">Catatan: {it.note}</p>}
+              {it.note && <p className="mt-0.5 text-xs font-medium text-terakota-700">+ {it.note}</p>}
             </li>
           ))}
           <li className="flex justify-between py-3 font-bold text-kopi-950">
@@ -271,12 +234,6 @@ function OrderDetailSheet({ order, tables, onClose, onStatus, onPayment, onChang
             <span className="tabular-nums">{formatRupiah(order.total)}</span>
           </li>
         </ul>
-
-        {order.note && (
-          <p className="rounded-[8px] bg-[#fdf4e7] px-3.5 py-2.5 text-xs font-medium text-[#8a450b]">
-            Catatan umum: {order.note}
-          </p>
-        )}
 
         {/* Koreksi nomor meja (Project Plan hal. 16 wajib) */}
         {order.orderType !== 'bungkus' && tables?.length > 0 && (
@@ -326,24 +283,27 @@ function OrderDetailSheet({ order, tables, onClose, onStatus, onPayment, onChang
               {next && (
                 <button
                   type="button"
+                  disabled={!isPaid(order)}
                   onClick={() => onStatus(order, next)}
-                  className={cx(btnPrimary, 'flex-1')}
+                  className={cx(btnPrimary, 'flex-1 disabled:cursor-not-allowed disabled:opacity-50')}
                 >
-                  {currentInfo.action}
+                  {isPaid(order) ? currentInfo.action : 'Lunasi dulu untuk memproses'}
                 </button>
               )}
             </div>
           )}
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onPayment(order)}
-              className={cx(btnSecondary, 'flex-1')}
-            >
-              <Check strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
-              {order.paymentStatus === 'lunas' ? 'Ubah ke Belum bayar' : `Tandai lunas (${formatRupiah(order.total)})`}
-            </button>
+            {order.paymentMethod !== 'qris' && (
+              <button
+                type="button"
+                onClick={() => onPayment(order)}
+                className={cx(btnSecondary, 'flex-1')}
+              >
+                <Check strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
+                {isPaid(order) ? 'Batal lunas' : `Tandai lunas (${formatRupiah(order.total)})`}
+              </button>
+            )}
             <button type="button" onClick={() => onPrint(order)} className={btnSecondary}>
               <Printer strokeWidth={1.75} className="size-4" aria-hidden="true" />
               Struk
@@ -374,7 +334,8 @@ function WalkInPosView({ menu, staffName, onCreated }) {
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState({});
   const [customerName, setCustomerName] = useState('');
-  const [note, setNote] = useState('');
+  const [portionNotes, setPortionNotes] = useState({}); // { key: ['catatan porsi 1', 'porsi 2', ...] }
+  const [noteOpen, setNoteOpen] = useState(null); // key baris yang catatannya sedang dibuka
   const [paymentMethod, setPaymentMethod] = useState('kasir');
   const [cashReceived, setCashReceived] = useState('');
   const [busy, setBusy] = useState(false);
@@ -404,6 +365,14 @@ function WalkInPosView({ menu, staffName, onCreated }) {
     });
   };
 
+  const notesOf = (line) => (portionNotes[line.key] ?? []).slice(0, line.qty);
+  const setPortionNote = (key, i, value) =>
+    setPortionNotes((prev) => {
+      const next = [...(prev[key] ?? [])];
+      next[i] = value;
+      return { ...prev, [key]: next };
+    });
+
   const submitWalkIn = async (e) => {
     e.preventDefault();
     if (lines.length === 0) return;
@@ -414,17 +383,19 @@ function WalkInPosView({ menu, staffName, onCreated }) {
         orderType: 'bungkus',
         tableCode: 'BUNGKUS',
         customerName: customerName.trim() || 'Pelanggan Bungkus',
-        note: note.trim(),
         paymentMethod,
         paymentStatus: 'lunas',
         cashReceived: paymentMethod === 'kasir' && cashNum > 0 ? cashNum : total,
         cashChange: change,
         cashierName: staffName,
-        items: lines.map((l) => ({ menuId: l.menuId, choiceId: l.choiceId, qty: l.qty })),
+        items: lines.flatMap((l) =>
+          groupPortionNotes(l.qty, notesOf(l)).map((g) => ({ menuId: l.menuId, choiceId: l.choiceId, ...g })),
+        ),
       });
       setCart({});
       setCustomerName('');
-      setNote('');
+      setPortionNotes({});
+      setNoteOpen(null);
       setCashReceived('');
       onCreated(order);
     } catch (err) {
@@ -435,7 +406,7 @@ function WalkInPosView({ menu, staffName, onCreated }) {
   };
 
   return (
-    <div className="grid gap-6 pb-20 xl:grid-cols-[1fr_380px] xl:pb-0">
+    <div className="grid gap-6 pb-20 lg:grid-cols-[1fr_380px] lg:pb-0 xl:grid-cols-[1fr_420px]">
       <section aria-label="Daftar menu" className="min-w-0">
         <div className="relative">
           <Search
@@ -467,7 +438,7 @@ function WalkInPosView({ menu, staffName, onCreated }) {
         {visibleMenu.length === 0 ? (
           <p className="py-14 text-center text-sm text-kopi-600">Menu tidak ditemukan.</p>
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {visibleMenu.map((item) => {
               const choices = item.option?.choices ?? [];
               const defaultKey = cartKey(item.id, choices[0]?.id ?? null);
@@ -553,13 +524,16 @@ function WalkInPosView({ menu, staffName, onCreated }) {
         )}
       </section>
 
-      <aside id="nota-bungkus" className={cx(panel, 'h-fit xl:sticky xl:top-[80px] xl:max-h-[calc(100dvh-96px)] xl:overflow-y-auto')}>
+      <aside id="nota-bungkus" className={cx(panel, 'h-fit lg:sticky lg:top-[80px] lg:max-h-[calc(100dvh-96px)] lg:overflow-y-auto')}>
         <div className="flex min-h-[60px] items-center justify-between border-b border-(--staff-line) px-5">
           <h2 className="text-[16px] font-semibold text-kopi-950">Nota bungkus</h2>
           {lines.length > 0 && (
             <button
               type="button"
-              onClick={() => setCart({})}
+              onClick={() => {
+                setCart({});
+                setPortionNotes({});
+              }}
               className="inline-flex min-h-[40px] items-center gap-1 rounded-[6px] px-2 text-xs font-semibold text-[#b42318] hover:bg-[#fdf1f0]"
             >
               <Trash2 strokeWidth={1.75} className="size-3.5" aria-hidden="true" /> Kosongkan
@@ -572,45 +546,92 @@ function WalkInPosView({ menu, staffName, onCreated }) {
             <p className="py-6 text-center text-[13px] text-kopi-600">Belum ada item. Ketuk menu untuk menambah.</p>
           ) : (
             <ul className="space-y-1">
-              {lines.map((l) => (
-                <li key={l.key} className="flex items-center justify-between gap-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-kopi-900">{lineName(l)}</p>
-                    <p className="text-xs tabular-nums text-kopi-600">{formatRupiah(l.price * l.qty)}</p>
-                  </div>
-                  <Stepper value={l.qty} onChange={(next) => setQty(l.key, next)} />
-                </li>
-              ))}
+              {lines.map((l) => {
+                const editing = noteOpen === l.key;
+                const notes = notesOf(l);
+                const filled = notes.map((n, i) => [i, n?.trim()]).filter(([, n]) => n);
+                return (
+                  <li key={l.key} className="py-2">
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-medium text-kopi-900">{lineName(l)}</p>
+                        <p className="text-xs tabular-nums text-kopi-600">{formatRupiah(l.price * l.qty)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNoteOpen(editing ? null : l.key)}
+                        aria-label={`Catatan per porsi untuk ${lineName(l)}`}
+                        aria-expanded={editing}
+                        title="Catatan per porsi"
+                        className={cx(
+                          'relative grid size-[44px] shrink-0 place-items-center rounded-[8px] transition-colors',
+                          filled.length || editing ? 'bg-[#fdf4e7] text-[#9a4b0b]' : 'text-kopi-500 hover:bg-kopi-50 hover:text-kopi-900',
+                        )}
+                      >
+                        <NotebookPen strokeWidth={1.75} className="size-[18px]" />
+                        {filled.length > 0 && (
+                          <span className="absolute -top-1 -right-1 grid size-[18px] place-items-center rounded-full bg-[#9a4b0b] text-[10px] font-semibold tabular-nums text-[#fff]">
+                            {filled.length}
+                          </span>
+                        )}
+                      </button>
+                      <Stepper value={l.qty} onChange={(next) => setQty(l.key, next)} />
+                    </div>
+                    {editing ? (
+                      <div className="mt-2 space-y-1.5 rounded-[10px] bg-kopi-50 p-2">
+                        {Array.from({ length: l.qty }, (_, i) => (
+                          <label key={i} className="flex items-center gap-2">
+                            <span className="w-[52px] shrink-0 text-[12px] font-semibold text-kopi-600">Porsi {i + 1}</span>
+                            <input
+                              type="text"
+                              autoFocus={i === 0}
+                              value={notes[i] ?? ''}
+                              onChange={(e) => setPortionNote(l.key, i, e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape' || (e.key === 'Enter' && i === l.qty - 1)) {
+                                  e.preventDefault();
+                                  setNoteOpen(null);
+                                }
+                              }}
+                              placeholder="Normal"
+                              className={cx(input, 'min-h-[38px] bg-white text-[13px]')}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      filled.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setNoteOpen(l.key)}
+                          className="mt-1 block w-full space-y-0.5 text-left text-[12px] font-medium text-terakota-700 hover:underline"
+                        >
+                          {filled.map(([i, n]) => (
+                            <span key={i} className="block truncate">
+                              Porsi {i + 1}: “{n}”
+                            </span>
+                          ))}
+                        </button>
+                      )
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="pos-customer" className="block text-xs font-semibold text-kopi-800">
-                Nama pelanggan
-              </label>
-              <input
-                id="pos-customer"
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Mas Dimas"
-                className={cx(input, 'mt-1 min-h-[44px] bg-white')}
-              />
-            </div>
-            <div>
-              <label htmlFor="pos-note" className="block text-xs font-semibold text-kopi-800">
-                Catatan
-              </label>
-              <input
-                id="pos-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Gula dipisah"
-                className={cx(input, 'mt-1 min-h-[44px] bg-white')}
-              />
-            </div>
+          <div>
+            <label htmlFor="pos-customer" className="block text-xs font-semibold text-kopi-800">
+              Nama pelanggan
+            </label>
+            <input
+              id="pos-customer"
+              type="text"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Mas Dimas"
+              className={cx(input, 'mt-1 min-h-[44px] bg-white')}
+            />
           </div>
 
           <fieldset>
@@ -698,11 +719,11 @@ function WalkInPosView({ menu, staffName, onCreated }) {
         </form>
       </aside>
 
-      {/* HP/tablet: ringkasan nota menempel di bawah supaya total selalu terlihat */}
+      {/* HP/tablet potret: ringkasan nota menempel di bawah supaya total selalu terlihat */}
       {lines.length > 0 && (
         <a
           href="#nota-bungkus"
-          className="fixed inset-x-3 bottom-3 z-30 flex min-h-[52px] items-center justify-between rounded-[12px] bg-kopi-950 px-4 text-white shadow-lift xl:hidden"
+          className="fixed inset-x-3 bottom-3 z-30 flex min-h-[52px] items-center justify-between rounded-[12px] bg-kopi-950 px-4 text-white shadow-lift lg:hidden"
         >
           <span className="text-sm font-semibold">{itemCount} item · lihat nota</span>
           <span className="text-[16px] font-bold tabular-nums">{formatRupiah(total)}</span>
@@ -801,25 +822,20 @@ export default function CashierPage() {
   const { data: orders, loading } = useOrders();
   const { data: menu } = useMenu();
   const { data: tables } = useTables();
+  const { data: settings } = useSettings();
   const online = useOnline();
-  const now = useNow(30000);
+  const now = useNow(1000);
   const staff = getStaffSession();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState('antrean'); // 'antrean' | 'pos' | 'stok'
+  const [mode, setMode] = useState('pos'); // 'pos' | 'antrean' | 'stok'
   const [view, setView] = useState('status'); // 'status' | 'meja' | 'selesai'
   const [typeFilter, setTypeFilter] = useState('semua'); // 'semua' | 'meja' | 'bungkus'
-  const [stationFilter, setStationFilter] = useState('semua'); // 'semua' | 'minuman' | 'makanan'
   const [soundOn, setSoundOn] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [printOrder, setPrintOrder] = useState(null);
   const [toast, setToast] = useState('');
-
-  const menuCatMap = useMemo(
-    () => new Map((menu ?? []).map((m) => [m.id, m.category])),
-    [menu],
-  );
 
   // Bunyi notifikasi lembut saat pesanan baru masuk
   const prevCountRef = useRef(null);
@@ -833,6 +849,19 @@ export default function CashierPage() {
     prevCountRef.current = orders.length;
   }, [orders, soundOn]);
 
+  // Dapur menandai siap → kasir dapat bunyi + toast, tanpa perlu bolak-balik
+  const readyIdsRef = useRef(null);
+  useEffect(() => {
+    if (!orders) return;
+    const ready = orders.filter((o) => o.status === 'siap_diantar');
+    const fresh = readyIdsRef.current ? ready.filter((o) => !readyIdsRef.current.has(o.id)) : [];
+    if (fresh.length) {
+      if (soundOn) playSoftChime();
+      setToast(`Siap diantar: ${fresh.map((o) => `${o.tableName} (${o.code})`).join(', ')}`);
+    }
+    readyIdsRef.current = new Set(ready.map((o) => o.id));
+  }, [orders, soundOn]);
+
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(''), 4500);
@@ -843,17 +872,9 @@ export default function CashierPage() {
     return (orders ?? []).filter((o) => {
       if (typeFilter === 'meja' && o.orderType === 'bungkus') return false;
       if (typeFilter === 'bungkus' && o.orderType !== 'bungkus') return false;
-      if (stationFilter !== 'semua') {
-        const hasMatch = o.items.some((it) => {
-          const cat = menuCatMap.get(it.menuId);
-          const isDrink = DRINK_CATEGORIES.has(cat);
-          return stationFilter === 'minuman' ? isDrink : !isDrink;
-        });
-        if (!hasMatch) return false;
-      }
       return true;
     });
-  }, [orders, typeFilter, stationFilter, menuCatMap]);
+  }, [orders, typeFilter]);
 
   const activeOrders = filteredOrders.filter((o) => ACTIVE_STATUSES.includes(o.status));
   const finishedOrders = filteredOrders
@@ -873,7 +894,7 @@ export default function CashierPage() {
       };
       prev.orders.push(o);
       prev.total += o.total;
-      if (o.paymentStatus !== 'lunas') prev.unpaidTotal += o.total;
+      if (o.paymentStatus !== 'lunas' && o.paymentMethod !== 'qris') prev.unpaidTotal += o.total;
       groups.set(o.tableCode, prev);
     }
     return [...groups.values()];
@@ -885,9 +906,13 @@ export default function CashierPage() {
     await updateOrderStatus(order.id, targetStatus);
   };
 
+  const [dragOver, dropProps] = useDropColumn((id, status) => {
+    const o = (orders ?? []).find((x) => x.id === id);
+    if (o && isPaid(o) && o.status !== status) updateOrderStatus(id, status);
+  });
+
   const handleTogglePaid = async (order) => {
-    const nextPay = order.paymentStatus === 'lunas' ? 'belum_bayar' : 'lunas';
-    await setPaymentStatus(order.id, nextPay);
+    await setPaymentStatus(order.id, isPaid(order) ? 'belum_bayar' : 'lunas');
   };
 
   const handleChangeTable = async (order, newTableCode) => {
@@ -895,10 +920,8 @@ export default function CashierPage() {
     setToast(`Pesanan ${order.code} dipindahkan ke ${newTableCode}.`);
   };
 
-  const handlePrint = (order) => {
-    setPrintOrder(order);
-    setTimeout(() => window.print(), 80);
-  };
+  // Buka pratinjau struk dulu; cetak lewat dialog browser (printer kasir / simpan PDF)
+  const handlePrint = (order) => setPrintOrder(order);
 
   const handleLogout = () => {
     logoutStaff();
@@ -906,8 +929,8 @@ export default function CashierPage() {
   };
 
   const tabs = [
-    { id: 'antrean', label: 'Pesanan', icon: ChefHat, count: activeOrders.length },
     { id: 'pos', label: 'Catat pesanan', short: 'Catat', icon: ShoppingBag },
+    { id: 'antrean', label: 'Pesanan', icon: ChefHat, count: activeOrders.length },
     { id: 'stok', label: 'Stok menu', short: 'Stok', icon: PackageX, count: (menu ?? []).filter((m) => !m.available).length || undefined },
   ];
 
@@ -960,15 +983,6 @@ export default function CashierPage() {
             >
               {soundOn ? <Bell strokeWidth={1.75} className="size-[18px] text-emas" /> : <BellOff strokeWidth={1.75} className="size-[18px]" />}
             </button>
-            {staff?.role === 'admin' && (
-              <Link
-                to="/admin"
-                className="grid size-[44px] place-items-center rounded-[8px] hover:bg-white/5 hover:text-white"
-                aria-label="Ke panel pemilik"
-              >
-                <LayoutDashboard strokeWidth={1.75} className="size-[18px]" />
-              </Link>
-            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -1020,18 +1034,7 @@ export default function CashierPage() {
                   { id: 'selesai', label: 'Selesai', count: finishedOrders.length },
                 ]}
               />
-              <div className="flex flex-wrap gap-2">
-                <Segmented
-                  label="Bagian dapur"
-                  value={stationFilter}
-                  onChange={setStationFilter}
-                  options={[
-                    { id: 'semua', label: 'Semua dapur' },
-                    { id: 'minuman', label: 'Minuman' },
-                    { id: 'makanan', label: 'Makanan' },
-                  ]}
-                />
-                <Segmented
+              <Segmented
                   label="Jenis pesanan"
                   value={typeFilter}
                   onChange={setTypeFilter}
@@ -1041,7 +1044,6 @@ export default function CashierPage() {
                     { id: 'bungkus', label: 'Bungkus' },
                   ]}
                 />
-              </div>
             </div>
 
             {/* Rel tiket: tiap kolom status diawali garis tebal seperti rel nota di dapur */}
@@ -1054,7 +1056,12 @@ export default function CashierPage() {
                     .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 
                   return (
-                    <section key={st} aria-label={info.label} className="rounded-[14px] bg-(--staff-track)/70 p-2">
+                    <section
+                      key={st}
+                      aria-label={info.label}
+                      {...dropProps(st)}
+                      className={cx('min-h-[200px] rounded-[14px] p-2 transition-colors', dragOver === st ? 'bg-kopi-200/70 outline-2 outline-dashed outline-kopi-400' : 'bg-(--staff-track)/70')}
+                    >
                       <div className="flex min-h-[40px] items-center justify-between px-2">
                         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-kopi-950">
                           <span className={cx('size-2 rounded-full', info.dot)} aria-hidden="true" />
@@ -1141,7 +1148,7 @@ export default function CashierPage() {
                               onClick={() =>
                                 Promise.all(
                                   group.orders
-                                    .filter((o) => o.paymentStatus !== 'lunas')
+                                    .filter((o) => o.paymentStatus !== 'lunas' && o.paymentMethod !== 'qris')
                                     .map((o) => setPaymentStatus(o.id, 'lunas')),
                                 )
                               }
@@ -1224,7 +1231,22 @@ export default function CashierPage() {
         danger
       />
 
-      <PrintableReceipt order={printOrder} />
+      <Sheet
+        open={Boolean(printOrder)}
+        onClose={() => setPrintOrder(null)}
+        title={`Struk ${printOrder?.code ?? ''}`}
+        subtitle="Periksa dulu, lalu cetak ke printer kasir."
+        footer={
+          <button type="button" onClick={() => window.print()} className={cx(btn, 'w-full bg-kopi-950 text-white hover:bg-kopi-800')}>
+            <Printer strokeWidth={1.75} className="size-4" aria-hidden="true" />
+            Cetak struk
+          </button>
+        }
+      >
+        <PrintableReceipt order={printOrder} wifi={settings} preview />
+      </Sheet>
+
+      <PrintableReceipt order={printOrder} wifi={settings} />
     </>
   );
 }

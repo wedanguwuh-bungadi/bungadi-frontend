@@ -1,9 +1,10 @@
+import { Suspense } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChefHat, ExternalLink, LayoutDashboard, LogOut, QrCode, Receipt, UtensilsCrossed } from 'lucide-react';
+import { ExternalLink, LayoutDashboard, LogOut, QrCode, Receipt, UtensilsCrossed } from 'lucide-react';
 import { useOnline } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { getStaffSession, logoutStaff } from '../lib/api';
-import { OfflineBanner, cx } from './ui';
+import { Loading, OfflineBanner, cx } from './ui';
 
 // Tampilan pelanggan: penuh di HP; di laptop tetap berbentuk frame HP fokus (max-w-[480px])
 export function CustomerLayout() {
@@ -33,22 +34,30 @@ const adminNav = [
   { to: '/admin/meja', label: 'Meja & QR', short: 'Meja', icon: QrCode },
 ];
 
-// Kasir: tanpa sidebar, bar atas ada di CashierPage. Admin boleh ikut membuka layar kasir.
+// Tiga akun terpisah: tiap peran hanya bisa membuka layarnya sendiri
+export const STAFF_HOME = { kasir: '/kasir', dapur: '/dapur', admin: '/admin' };
+
+// Kasir & dapur: tanpa sidebar, bar atas ada di halamannya
 export function KasirLayout() {
   const online = useOnline();
   const location = useLocation();
-  if (!getStaffSession()) return <Navigate to="/masuk" replace state={{ from: location.pathname }} />;
+  const staff = getStaffSession();
+  if (!staff) return <Navigate to="/masuk" replace state={{ from: location.pathname }} />;
+  const home = STAFF_HOME[staff.role];
+  if (location.pathname !== home) return <Navigate to={home} replace />;
   return (
     <div className="staff-ui min-h-dvh">
       <div className="no-print">
         <OfflineBanner online={online} />
       </div>
-      <Outlet />
+      <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
     </div>
   );
 }
 
-// Admin/pemilik saja; akun kasir dialihkan ke layar kasir
+// Pemilik saja; akun lain dialihkan ke layarnya sendiri
 export function AdminLayout() {
   const online = useOnline();
   const location = useLocation();
@@ -56,7 +65,7 @@ export function AdminLayout() {
   const staff = getStaffSession();
 
   if (!staff) return <Navigate to="/masuk" replace state={{ from: location.pathname }} />;
-  if (staff.role !== 'admin') return <Navigate to="/kasir" replace />;
+  if (staff.role !== 'admin') return <Navigate to={STAFF_HOME[staff.role]} replace />;
 
   const handleLogout = () => {
     logoutStaff();
@@ -92,7 +101,7 @@ export function AdminLayout() {
               end={end}
               className={({ isActive }) =>
                 cx(
-                  'relative flex min-h-[48px] flex-1 items-center justify-center gap-2 px-2 text-[13px] font-medium transition-colors lg:flex-none lg:justify-start lg:gap-3 lg:rounded-[8px] lg:px-3 lg:text-[14px]',
+                  'relative flex min-h-[48px] flex-1 items-center justify-center gap-1.5 px-1 text-[13px] font-medium transition-colors lg:flex-none lg:justify-start lg:gap-3 lg:rounded-[8px] lg:px-3 lg:text-[14px]',
                   'after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] lg:after:inset-x-auto lg:after:inset-y-3 lg:after:left-0 lg:after:h-auto lg:after:w-[3px] lg:after:rounded-full',
                   isActive
                     ? 'text-white after:bg-emas lg:bg-white/[0.07]'
@@ -108,12 +117,6 @@ export function AdminLayout() {
         </nav>
 
         <div className="mt-auto hidden border-t border-white/10 pt-4 lg:block">
-          <Link
-            to="/kasir"
-            className="flex min-h-[44px] items-center gap-3 rounded-[8px] px-3 text-[13px] font-medium text-kopi-300 hover:bg-white/[0.04] hover:text-white"
-          >
-            <ChefHat strokeWidth={1.75} className="size-[18px]" aria-hidden="true" /> Buka layar kasir
-          </Link>
           <Link
             to="/menu"
             target="_blank"
@@ -139,7 +142,9 @@ export function AdminLayout() {
         <div className="no-print sticky top-0 z-30">
           <OfflineBanner online={online} />
         </div>
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

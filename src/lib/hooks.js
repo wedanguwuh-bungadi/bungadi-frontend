@@ -23,6 +23,7 @@ function useLiveData(load, types) {
 
 export const useMenu = () => useLiveData(api.getMenu, 'menu');
 export const useTables = () => useLiveData(api.getTables, 'tables');
+export const useSettings = () => useLiveData(api.getSettings, 'settings');
 export const useOrders = () => useLiveData(api.getOrders, 'orders');
 export const useBestSellers = () => useLiveData(api.getBestSellers, 'orders|menu');
 
