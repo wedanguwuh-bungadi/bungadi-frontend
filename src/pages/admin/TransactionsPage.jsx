@@ -79,7 +79,7 @@ function Row({ r, withDate }) {
 }
 
 export default function TransactionsPage() {
-  const { data: orders, loading } = useOrders();
+  const { data: orders, loading, error, reload } = useOrders();
   const today = dayKey(new Date());
   const [period, setPeriod] = useState(() => makePeriod('today', today));
   const { from, to } = period;
@@ -168,7 +168,14 @@ export default function TransactionsPage() {
             <span>Bayar</span>
             <span className="text-right">Total</span>
           </div>
-          {rows.length === 0 ? (
+          {error && !orders ? (
+            <div className="px-5 py-12 text-center text-[14px] text-[#b42318]" role="alert">
+              <p>Transaksi gagal dimuat: {error}</p>
+              <button type="button" onClick={reload} className={cx(btn, 'mt-3 border border-(--staff-line) bg-white text-kopi-900')}>
+                Coba lagi
+              </button>
+            </div>
+          ) : rows.length === 0 ? (
             <p className="px-5 py-12 text-center text-[14px] text-kopi-600">
               {report.list.length === 0 ? 'Belum ada transaksi di periode ini.' : 'Tidak ada transaksi yang cocok dengan saringan ini.'}
             </p>
