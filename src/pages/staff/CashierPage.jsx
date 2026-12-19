@@ -892,10 +892,15 @@ export default function CashierPage() {
         orders: [],
         total: 0,
         unpaidTotal: 0,
+        soloUnpaid: 0,
       };
       prev.orders.push(o);
       prev.total += o.total;
-      if (o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan') prev.unpaidTotal += o.total;
+      // Tagihan grup tidak termasuk anggota yang memilih bayar sendiri
+      if (o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan') {
+        if (o.paySeparately) prev.soloUnpaid += 1;
+        else prev.unpaidTotal += o.total;
+      }
       groups.set(o.tableCode, prev);
     }
     return [...groups.values()];
@@ -1136,6 +1141,9 @@ export default function CashierPage() {
                                 <span className="flex shrink-0 flex-col items-end gap-1">
                                   <StatusBadge status={o.status} />
                                   <PaymentBadge status={o.paymentStatus} />
+                                  {o.paySeparately && o.paymentStatus !== 'lunas' && (
+                                    <span className="text-[11px] font-semibold text-kopi-600">Bayar sendiri</span>
+                                  )}
                                 </span>
                               </button>
                             </li>
@@ -1148,15 +1156,20 @@ export default function CashierPage() {
                               type="button"
                               onClick={() =>
                                 payTable(group.tableCode)
-                                  .then(() => setToast(`${group.tableName} lunas.`))
+                                  .then(() => setToast(`Tagihan grup ${group.tableName} lunas.`))
                                   .catch((err) => setToast(err.message))
                               }
                               className={cx(btn, 'w-full bg-kopi-950 text-white hover:bg-kopi-800')}
                             >
-                              Lunasi meja · {formatRupiah(group.unpaidTotal)}
+                              Lunasi grup · {formatRupiah(group.unpaidTotal)}
                             </button>
-                          ) : (
+                          ) : group.soloUnpaid === 0 ? (
                             <p className="text-center text-[13px] font-semibold text-[#166534]">Semua sudah lunas</p>
+                          ) : null}
+                          {group.soloUnpaid > 0 && (
+                            <p className="mt-2 text-center text-xs text-kopi-600">
+                              {group.soloUnpaid} pesanan bayar sendiri, lunasi lewat detail pesanannya.
+                            </p>
                           )}
                         </div>
                       </section>

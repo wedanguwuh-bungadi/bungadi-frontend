@@ -306,6 +306,7 @@ export async function createOrder({
   cashChange = null,
   cashierName = null,
   packagingType = null,
+  paySeparately = false,
 }) {
   ensureOnline();
   await wait(280);
@@ -358,6 +359,7 @@ export async function createOrder({
     cashChange,
     cashierName,
     packagingType: isTakeaway ? packagingType || 'Kemasan Standar + Kantong Ramah Lingkungan' : null,
+    paySeparately: !isTakeaway && paySeparately,
     createdAt: now,
     paidAt: paymentStatus === 'lunas' ? now : null,
     statusHistory: [{ status: 'diterima', at: now }],
@@ -427,11 +429,26 @@ export async function setPaymentStatus(id, paymentStatus, extra = {}) {
   }));
 }
 
-// POST /api/payments/cashier/table/:code/confirm — satu pembayaran untuk semua pesanan belum lunas di meja itu
-export async function payTable(tableCode) {
+// PATCH /api/orders/:code/split — anggota memilih bayar sendiri atau ikut tagihan grup meja
+export async function setOrderSplit(id, paySeparately) {
+  ensureOnline();
+  await wait(140);
+  return updateOrder(id, (o) => {
+    if (o.paymentStatus === 'lunas') throw new Error('Pesanan sudah dibayar, pilihan bayar tidak bisa diubah.');
+    return { ...o, paySeparately };
+  });
+}
+
+// POST /api/payments/cashier/table/:code/confirm — satu pembayaran untuk semua pesanan grup yang belum lunas di meja itu
+export async function payTable(tableCode, { includeSeparate = false } = {}) {
   const unpaid = seedDemoOrdersIfEmpty().filter(
-    (o) => o.tableCode === tableCode && o.status !== 'dibatalkan' && o.paymentStatus !== 'lunas',
+    (o) =>
+      o.tableCode === tableCode &&
+      o.status !== 'dibatalkan' &&
+      o.paymentStatus !== 'lunas' &&
+      (includeSeparate || !o.paySeparately),
   );
+  if (unpaid.length === 0) throw new Error('Tidak ada tagihan grup di meja ini.');
   for (const o of unpaid) await setPaymentStatus(o.id, 'lunas');
 }
 

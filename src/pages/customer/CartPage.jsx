@@ -5,6 +5,7 @@ import { useMenu } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { formatRupiah } from '../../utils/format';
 import { cartLines } from '../../utils/order';
+import TableGroupBill from '../../components/TableGroupBill';
 import {
   EmptyState,
   Loading,
@@ -67,12 +68,16 @@ export default function CartPage() {
       </header>
 
       {lines.length === 0 ? (
+        <>
         <EmptyState icon={ShoppingBag} title="Keranjang masih kosong">
           <p>Pilih wedang, jamu, atau makanan rumahan dulu sebelum lanjut ke pembayaran.</p>
           <Link to="/menu" className={cx(btnPrimary, 'mt-5')}>
             Lihat daftar menu
           </Link>
         </EmptyState>
+        {/* Pesanan teman semeja tetap terlihat walau keranjang sendiri kosong */}
+        <TableGroupBill className="mx-4" />
+        </>
       ) : (
         <form onSubmit={proceedToPayment} noValidate className="px-4 pt-5">
           {/* Penanda langkah 1 dari 2 */}
@@ -165,6 +170,9 @@ export default function CartPage() {
             <Plus strokeWidth={1.75} className="size-4 text-terakota-700" aria-hidden="true" />
             Tambah menu lain
           </Link>
+
+          {/* Pesanan dari HP lain di meja yang sama, sebelum dibayar */}
+          <TableGroupBill className="mt-6" />
 
           {/* Bilah bawah lanjut ke halaman Pilih Pembayaran */}
           <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">

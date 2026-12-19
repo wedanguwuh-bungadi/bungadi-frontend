@@ -28,7 +28,7 @@ function connectSocket() {
     joined.forEach((payload, event) => socket.emit(event.split('|')[0], payload));
     emit('orders'); // ambil ulang yang mungkin terlewat saat terputus
   });
-  ['order:created', 'order:paid', 'order:status_updated', 'payment:status_updated'].forEach((e) =>
+  ['order:created', 'order:paid', 'order:status_updated', 'payment:status_updated', 'order:split_updated'].forEach((e) =>
     socket.on(e, () => emit('orders')),
   );
   socket.on('menu:availability_updated', () => emit('menu'));
@@ -69,6 +69,7 @@ async function req(path, { method = 'GET', body } = {}) {
     if (res.status === 401 && token) logoutStaff();
     const err = new Error(json?.errors?.[0]?.message || json?.message || 'Server sedang bermasalah. Coba lagi.');
     err.status = res.status;
+    err.fields = (json?.errors ?? []).map((e) => e.field);
     throw err;
   }
   return json.data;
@@ -264,6 +265,7 @@ function toOrder(o) {
     cashChange: o.cash_change ?? null,
     cashierName: o.cashier?.name ?? null,
     packagingType: o.packaging_type ?? null,
+    paySeparately: Boolean(o.pay_separately),
     createdAt: o.created_at,
     paidAt: o.paid_at ?? null,
     statusHistory: (o.status_history ?? [])
@@ -282,6 +284,7 @@ export async function createOrder({
   paymentStatus = 'belum_bayar',
   cashReceived = null,
   packagingType = null,
+  paySeparately = false,
 }) {
   const isTakeaway = orderType === 'bungkus' || String(tableCode).toUpperCase() === 'BUNGKUS';
   let tableId;
@@ -314,8 +317,15 @@ export async function createOrder({
       note: note?.trim() || '',
       ...(isTakeaway && { packaging_type: packagingType || 'Kemasan Standar + Kantong Ramah Lingkungan' }),
       payment_method: online ? 'midtrans' : 'kasir',
+      // hanya dikirim bila true, supaya tetap jalan di backend yang belum punya kolom ini
+      ...(paySeparately && !isTakeaway && { pay_separately: true }),
       items: lines,
     },
+  }).catch((err) => {
+    if (err.fields?.includes('pay_separately')) {
+      throw new Error('Server belum mendukung bayar sendiri. Pilih "Gabung tagihan" dulu, ya.');
+    }
+    throw err;
   });
 
   if (paymentStatus === 'lunas') {
@@ -398,9 +408,25 @@ export async function setPaymentStatus(id, paymentStatus, extra = {}) {
   return getOrder(id);
 }
 
-// Satu pembayaran untuk semua pesanan belum lunas di meja (rombongan bayar sekali di kasir)
-export async function payTable(tableCode) {
-  await req(`/payments/cashier/table/${encodeURIComponent(tableCode)}/confirm`, { method: 'POST', body: {} });
+// Anggota rombongan memilih bayar sendiri (keluar dari tagihan grup) atau ikut grup
+export async function setOrderSplit(id, paySeparately) {
+  const order = await req(`/orders/${encodeURIComponent(id)}`);
+  try {
+    await req(`/orders/${order.order_code}/split`, { method: 'PATCH', body: { pay_separately: paySeparately } });
+  } catch (err) {
+    if (err.status === 404) throw new Error('Server belum mendukung pilihan bayar sendiri. Coba lagi setelah backend diperbarui.');
+    throw err;
+  }
+  emit('orders');
+  return getOrder(id);
+}
+
+// Satu pembayaran untuk semua pesanan grup yang belum lunas di meja (rombongan bayar sekali di kasir)
+export async function payTable(tableCode, { includeSeparate = false } = {}) {
+  await req(`/payments/cashier/table/${encodeURIComponent(tableCode)}/confirm`, {
+    method: 'POST',
+    body: includeSeparate ? { include_separate: true } : {},
+  });
   emit('orders');
 }
 

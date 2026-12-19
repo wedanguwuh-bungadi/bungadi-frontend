@@ -24,6 +24,7 @@ export const {
   updateOrderTable,
   setPaymentStatus,
   payTable,
+  setOrderSplit,
   getBestSellers,
   getSalesSummary,
   askAssistant,

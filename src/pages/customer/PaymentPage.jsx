@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Banknote, QrCode, ShieldCheck, WifiOff } from 'lucide-react';
+import { ArrowLeft, Banknote, QrCode, ShieldCheck, User, Users, WifiOff } from 'lucide-react';
 import { createOrder } from '../../lib/api';
-import { useMenu, useOnline } from '../../lib/hooks';
+import { useMenu, useOnline, useOrders } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { formatRupiah } from '../../utils/format';
 import { PAYMENT_METHODS, cartLines, lineName } from '../../utils/order';
@@ -35,6 +35,20 @@ export default function PaymentPage() {
   const { data: menu, loading } = useMenu();
 
   const [method, setMethod] = useState('kasir');
+  const [split, setSplit] = useState('grup'); // 'grup' | 'sendiri'
+  const { data: orders } = useOrders();
+  // Teman semeja yang sudah pesan dan masih ikut tagihan grup
+  const groupMates = (orders ?? []).filter(
+    (o) =>
+      o.tableCode === table?.code &&
+      o.orderType === 'meja' &&
+      o.status !== 'dibatalkan' &&
+      o.paymentStatus !== 'lunas' &&
+      !o.paySeparately,
+  );
+  const groupTotal = groupMates.reduce((n, o) => n + o.total, 0);
+  // QRIS dibayar per pesanan, jadi otomatis bayar sendiri
+  const paySeparately = method === 'qris' || split === 'sendiri';
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,6 +74,7 @@ export default function PaymentPage() {
         customerName: customerName.trim(),
         paymentMethod: method,
         paymentStatus: 'belum_bayar',
+        paySeparately,
         items: lines.map((l) => ({
           menuId: l.menuId,
           choiceId: l.choiceId,
@@ -170,6 +185,59 @@ export default function PaymentPage() {
           })}
         </fieldset>
 
+        {method === 'kasir' && (
+          <fieldset className="mt-6 space-y-3">
+            <legend className="mb-2 text-[15px] font-semibold text-kopi-950">Tagihan</legend>
+            {[
+              {
+                id: 'grup',
+                icon: Users,
+                label: `Gabung tagihan ${table?.name ?? 'meja'}`,
+                note:
+                  groupMates.length > 0
+                    ? `Ikut bayar bareng ${groupMates.length} pesanan lain di meja ini (${formatRupiah(groupTotal)}). Satu orang yang ke kasir melunasi semuanya.`
+                    : 'Teman semeja yang pesan dari HP lain ikut masuk ke tagihan ini. Satu orang yang ke kasir melunasi semuanya.',
+              },
+              {
+                id: 'sendiri',
+                icon: User,
+                label: 'Bayar sendiri',
+                note: 'Pesananmu dipisah dari tagihan grup. Bayar di kasir dengan menyebut kode pesananmu.',
+              },
+            ].map((opt) => {
+              const Icon = opt.icon;
+              const active = split === opt.id;
+              return (
+                <label
+                  key={opt.id}
+                  className={cx(
+                    'flex cursor-pointer items-start gap-3.5 rounded-[8px] border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-terakota-700',
+                    active
+                      ? 'border-terakota-700 bg-terakota-50/80 ring-1 ring-terakota-700/20'
+                      : 'border-kopi-200 bg-kertas hover:border-kopi-300',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="split"
+                    value={opt.id}
+                    checked={active}
+                    onChange={() => setSplit(opt.id)}
+                    className="mt-1 size-5 shrink-0 accent-[#8e1f24]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <Icon strokeWidth={1.75} className={cx('size-[18px]', active ? 'text-terakota-700' : 'text-kopi-500')} aria-hidden="true" />
+                      <span className="text-[15px] font-semibold text-kopi-950">{opt.label}</span>
+                    </div>
+                    <p className="mt-2 text-[13px] leading-relaxed text-kopi-700">{opt.note}</p>
+                  </div>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+
         <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-kopi-600">
           <ShieldCheck strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-kopi-500" aria-hidden="true" />
           Tanpa biaya tambahan. Pembayaran langsung tercatat di kasir kedai.
@@ -186,7 +254,7 @@ export default function PaymentPage() {
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
           <div className="mb-2 flex items-baseline justify-between">
             <span className="text-xs font-medium text-kopi-600">
-              {method === 'qris' ? 'Bayar lewat QRIS Kedai' : 'Bayar di Kasir'}
+              {method === 'qris' ? 'Bayar lewat QRIS Kedai' : paySeparately ? 'Bayar sendiri di kasir' : 'Masuk tagihan grup, bayar di kasir'}
             </span>
             <span className="text-[17px] font-bold tabular-nums text-kopi-950">{formatRupiah(total)}</span>
           </div>

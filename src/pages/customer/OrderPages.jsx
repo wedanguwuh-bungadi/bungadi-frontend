@@ -13,6 +13,7 @@ import { setPaymentStatus } from '../../lib/api';
 import { useOrder, useOrders } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { site } from '../../data/site';
+import TableGroupBill from '../../components/TableGroupBill';
 import { formatRupiah, formatTime } from '../../utils/format';
 import {
   ORDER_STATUS,
@@ -273,7 +274,7 @@ export function OrderStatusPage() {
             </p>
             {order.orderType === 'meja' && (
               <Link to="/pesanan" className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold underline underline-offset-2">
-                Datang rombongan? Lihat tagihan {order.tableName} dan bayar sekali
+                {order.paySeparately ? 'Lihat tagihan meja atau gabung ke grup' : `Masuk tagihan grup ${order.tableName}, lihat siapa saja yang ikut`}
               </Link>
             )}
           </section>
@@ -351,9 +352,6 @@ export function MyOrdersPage() {
   const mine = (orders ?? [])
     .filter((o) => myOrderIds.includes(o.id) || (table && o.tableCode === table.code))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  // Tagihan semeja: pesanan dari semua HP di meja ini, cukup satu orang yang membayar di kasir
-  const unpaid = mine.filter((o) => o.orderType === 'meja' && o.status !== 'dibatalkan' && o.paymentStatus !== 'lunas');
-  const unpaidTotal = unpaid.reduce((n, o) => n + o.total, 0);
 
   return (
     <div className="min-h-dvh pb-10">
@@ -380,17 +378,7 @@ export function MyOrdersPage() {
         </EmptyState>
       ) : (
         <>
-        {unpaid.length > 0 && table && (
-          <section aria-label="Tagihan meja" className="mx-4 mt-5 rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-[#7c3c09]">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-sm font-semibold">Tagihan {table.name}</p>
-              <p className="text-[20px] font-bold tabular-nums text-kopi-950">{formatRupiah(unpaidTotal)}</p>
-            </div>
-            <p className="mt-1 text-[13px] leading-relaxed">
-              {unpaid.length} pesanan belum dibayar. Cukup satu orang ke kasir, sebut <strong>{table.name}</strong>, dan semua pesanan di meja ini langsung lunas.
-            </p>
-          </section>
-        )}
+        <TableGroupBill className="mx-4 mt-5" />
         <ul className="space-y-3 px-4 pt-5">
           {mine.map((o) => (
             <li key={o.id}>
