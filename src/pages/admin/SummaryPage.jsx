@@ -3,12 +3,12 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Clock, PackageX, Wallet, Wi
 import { Link } from 'react-router-dom';
 import { getSalesSummary, subscribe } from '../../lib/api';
 import { useMenu, useOrders, useSettings } from '../../lib/hooks';
-import { dayKey, shiftDay } from '../../utils/dailyReport';
+import { dayKey } from '../../utils/dailyReport';
 import { formatDate, formatRupiah } from '../../utils/format';
 import { ACTIVE_STATUSES, ORDER_LATE_MINUTES, isPaid } from '../../utils/order';
 import { deltaPct } from '../../utils/salesSummary';
 import { ColumnChart, RankedBars } from '../../components/charts';
-import { DateRange, Loading, PERIOD_OPTIONS, PageHeader, Segmented, cx, panel } from '../../components/ui';
+import { Loading, PageHeader, PeriodPicker, cx, makePeriod, panel } from '../../components/ui';
 
 function Delta({ value, before }) {
   const pct = deltaPct(value, before);
@@ -90,11 +90,9 @@ function Attention() {
 
 export default function SummaryPage() {
   const today = dayKey(new Date());
-  const [period, setPeriod] = useState(7);
-  const [range, setRange] = useState([shiftDay(today, -6), today]);
-  const custom = period === 'custom';
-  const days = custom ? Math.round((Date.parse(range[1]) - Date.parse(range[0])) / 86400000) + 1 : period;
-  const untilKey = custom ? range[1] : today;
+  const [period, setPeriod] = useState(() => makePeriod('7d', today));
+  const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86400000) + 1;
+  const untilKey = period.to;
   const [summary, setSummary] = useState(null);
 
   useEffect(() => {
@@ -143,26 +141,12 @@ export default function SummaryPage() {
       <PageHeader
         title="Ringkasan"
         subtitle={
-          custom
-            ? `${formatDate(`${range[0]}T12:00:00+07:00`)} sampai ${formatDate(`${range[1]}T12:00:00+07:00`)}, dibanding ${days} hari sebelumnya.`
-            : `Dibanding ${isToday ? 'hari yang sama minggu lalu, sampai jam ini' : `${days} hari sebelumnya`}.`
+          period.id === 'today'
+            ? 'Dibanding hari yang sama minggu lalu, sampai jam ini.'
+            : `${formatDate(`${period.from}T12:00:00+07:00`)} sampai ${formatDate(`${period.to}T12:00:00+07:00`)}, dibanding ${days} hari sebelumnya.`
         }
       >
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:items-end">
-          <Segmented
-            label="Periode"
-            className="min-w-0"
-            value={period}
-            onChange={(next) => {
-              if (next === 'custom' && period !== 'custom') {
-                setRange([shiftDay(today, 1 - period), today]);
-              }
-              setPeriod(next);
-            }}
-            options={PERIOD_OPTIONS}
-          />
-          {custom && <DateRange from={range[0]} to={range[1]} min={shiftDay(today, -365)} max={today} onChange={setRange} />}
-        </div>
+        <PeriodPicker label="Periode" value={period} onChange={setPeriod} today={today} />
       </PageHeader>
 
       <Attention />

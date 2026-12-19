@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Bean, Coffee, Cookie, CookingPot, CupSoda, Leaf, LoaderCircle, Minus, Plus, Soup, WifiOff, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bean, Calendar, ChevronLeft, ChevronRight, Coffee, Cookie, CookingPot, CupSoda, Leaf, LoaderCircle, Minus, Plus, Soup, WifiOff, X } from 'lucide-react';
 import { ORDER_STATUS, PAYMENT_STATUS, elapsedLabel, isPaid, lineName } from '../utils/order';
 import { categoryDefaultImage } from '../data/menu';
 
@@ -516,13 +516,210 @@ export function OrderItemList({ items, className, large = false }) {
   );
 }
 
-// Pilihan rentang waktu bersama untuk halaman Ringkasan & Transaksi
-export const PERIOD_OPTIONS = [
-  { id: 1, label: 'Hari ini' },
-  { id: 7, label: '7 hari' },
-  { id: 30, label: '30 hari' },
-  { id: 'custom', label: 'Custom' },
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const monthRange = (year, monthIdx, today) => {
+  const from = `${year}-${pad2(monthIdx + 1)}-01`;
+  const lastDay = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+  const end = `${year}-${pad2(monthIdx + 1)}-${pad2(lastDay)}`;
+  return [from, end > today ? today : end];
+};
+
+const shiftIso = (day, delta) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+};
+
+export function makePeriod(id, today) {
+  const [y, m] = today.split('-').map(Number);
+  if (id === 'today') return { id: 'today', label: 'Hari ini', from: today, to: today };
+  if (id === '7d') return { id: '7d', label: '7 hari', from: shiftIso(today, -6), to: today };
+  if (id === 'month') return { id: 'month', label: 'Bulan ini', from: `${y}-${pad2(m)}-01`, to: today };
+  if (id === 'yesterday') {
+    const prev = shiftIso(today, -1);
+    return { id: 'yesterday', label: 'Kemarin', from: prev, to: prev };
+  }
+  if (id === 'last-month') {
+    const prevYear = m === 1 ? y - 1 : y;
+    const prevIdx = m === 1 ? 11 : m - 2;
+    const [from, to] = monthRange(prevYear, prevIdx, today);
+    return { id: 'last-month', label: `${MONTH_SHORT[prevIdx]} ${prevYear}`, from, to };
+  }
+  if (id === '30d') return { id: '30d', label: '30 hari', from: shiftIso(today, -29), to: today };
+  if (id === '90d') return { id: '90d', label: '3 bulan', from: shiftIso(today, -89), to: today };
+  return { id: '7d', label: '7 hari', from: shiftIso(today, -6), to: today };
+}
+
+const MAIN_PERIODS = [
+  { id: 'today', label: 'Hari ini' },
+  { id: '7d', label: '7 hari' },
+  { id: 'month', label: 'Bulan ini' },
 ];
+
+// Pemilih periode 1 baris tanpa ketik tanggal manual: Hari ini | 7 hari | Bulan ini | Bulanan (popover)
+export function PeriodPicker({ value, onChange, today, label = 'Periode' }) {
+  const [todayYear, todayMonth] = today.split('-').map(Number);
+  const [open, setOpen] = useState(false);
+  const [year, setYear] = useState(todayYear);
+  const wrapRef = useRef(null);
+
+  const isOther = !MAIN_PERIODS.some((p) => p.id === value.id);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const pick = (next) => {
+    onChange(next);
+    setOpen(false);
+  };
+
+  const quickItems = [
+    { id: 'yesterday', label: 'Kemarin' },
+    { id: 'last-month', label: 'Bulan lalu' },
+    { id: '30d', label: '30 hari' },
+    { id: '90d', label: '3 bulan' },
+  ];
+
+  return (
+    <div ref={wrapRef} className="relative inline-flex max-w-full">
+      <div
+        role="group"
+        aria-label={label}
+        className="inline-flex max-w-full gap-[2px] overflow-x-auto rounded-[10px] bg-(--staff-track) p-[3px]"
+      >
+        {MAIN_PERIODS.map((p) => {
+          const active = value.id === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => pick(makePeriod(p.id, today))}
+              className={cx(
+                'inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow]',
+                active
+                  ? 'bg-white text-kopi-950 shadow-[0_1px_2px_rgb(21_17_13/0.1),0_0_0_1px_rgb(21_17_13/0.04)]'
+                  : 'text-kopi-600 hover:text-kopi-950',
+              )}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-pressed={isOther}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={cx(
+            'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow]',
+            isOther
+              ? 'bg-white text-kopi-950 shadow-[0_1px_2px_rgb(21_17_13/0.1),0_0_0_1px_rgb(21_17_13/0.04)]'
+              : 'text-kopi-600 hover:text-kopi-950',
+          )}
+        >
+          <Calendar strokeWidth={1.75} className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+          <span>{isOther ? value.label : 'Bulanan'}</span>
+        </button>
+      </div>
+
+      {open && (
+        <div className="absolute top-[calc(100%+8px)] right-0 z-30 w-[min(288px,calc(100vw-2rem))] rounded-[12px] border border-(--staff-line) bg-white p-3.5 shadow-[0_12px_32px_rgb(21_17_13/0.14)]">
+          <p className="text-[11.5px] font-semibold uppercase tracking-wider text-kopi-500">Pintasan</p>
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            {quickItems.map((q) => {
+              const active = value.id === q.id;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => pick(makePeriod(q.id, today))}
+                  className={cx(
+                    'h-[34px] rounded-[8px] border text-[12.5px] font-semibold transition-colors',
+                    active
+                      ? 'border-kopi-950 bg-kopi-950 text-white'
+                      : 'border-kopi-200 bg-kertas text-kopi-800 hover:bg-kopi-50',
+                  )}
+                >
+                  {q.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3.5 border-t border-(--staff-line) pt-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[11.5px] font-semibold uppercase tracking-wider text-kopi-500">Pilih bulan</p>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setYear((y) => Math.max(todayYear - 2, y - 1))}
+                  disabled={year <= todayYear - 2}
+                  aria-label="Tahun sebelumnya"
+                  className="grid size-7 place-items-center rounded-[6px] text-kopi-700 hover:bg-kopi-100 disabled:opacity-35"
+                >
+                  <ChevronLeft strokeWidth={1.75} className="size-4" />
+                </button>
+                <span className="min-w-[44px] text-center text-[13px] font-semibold tabular-nums text-kopi-950">{year}</span>
+                <button
+                  type="button"
+                  onClick={() => setYear((y) => Math.min(todayYear, y + 1))}
+                  disabled={year >= todayYear}
+                  aria-label="Tahun berikutnya"
+                  className="grid size-7 place-items-center rounded-[6px] text-kopi-700 hover:bg-kopi-100 disabled:opacity-35"
+                >
+                  <ChevronRight strokeWidth={1.75} className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2 grid grid-cols-4 gap-1.5">
+              {MONTH_SHORT.map((name, idx) => {
+                const isFuture = year > todayYear || (year === todayYear && idx + 1 > todayMonth);
+                const id = `month:${year}-${pad2(idx + 1)}`;
+                const active = value.id === id;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={isFuture}
+                    onClick={() => {
+                      const [from, to] = monthRange(year, idx, today);
+                      pick({ id, label: `${name} ${year}`, from, to });
+                    }}
+                    className={cx(
+                      'h-[34px] rounded-[8px] text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-30',
+                      active
+                        ? 'bg-terakota-700 text-kertas'
+                        : 'bg-kopi-50/80 text-kopi-800 hover:bg-kopi-100',
+                    )}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Rentang tanggal "dari – sampai" (tanggal WIB 'YYYY-MM-DD'); urutan dibalik otomatis bila terbalik
 export function DateRange({ from, to, min, max, onChange, className }) {

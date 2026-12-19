@@ -4,8 +4,8 @@ import { Banknote, Download, QrCode } from 'lucide-react';
 import { useOrders } from '../../lib/hooks';
 import { HISTORY_DAYS, generateSalesHistory } from '../../data/salesSample';
 import { formatRupiah } from '../../utils/format';
-import { dailyReport, dayKey, filterRows, historyToRows, shiftDay, toCsv } from '../../utils/dailyReport';
-import { DateRange, Loading, PERIOD_OPTIONS, PageHeader, PaymentBadge, Segmented, StatusBadge, btn, cx, panel } from '../../components/ui';
+import { dailyReport, dayKey, filterRows, historyToRows, toCsv } from '../../utils/dailyReport';
+import { Loading, PageHeader, PaymentBadge, PeriodPicker, Segmented, StatusBadge, btn, cx, makePeriod, panel } from '../../components/ui';
 
 const longDate = (day) =>
   new Date(`${day}T12:00:00+07:00`).toLocaleDateString('id-ID', {
@@ -81,16 +81,14 @@ function Row({ r, withDate }) {
 export default function TransactionsPage() {
   const { data: orders, loading } = useOrders();
   const today = dayKey(new Date());
-  const [period, setPeriod] = useState(1);
-  const [customRange, setCustomRange] = useState([shiftDay(today, -6), today]);
-  const [from, to] = period === 'custom' ? customRange : [shiftDay(today, 1 - period), today];
+  const [period, setPeriod] = useState(() => makePeriod('today', today));
+  const { from, to } = period;
   const [filter, setFilter] = useState(useLocation().state?.filter ?? 'semua');
 
   // Riwayat contoh hanya untuk mode demo; dengan backend, semua transaksi asli dari server
   const history = useMemo(() => (import.meta.env.VITE_API_URL ? [] : historyToRows(generateSalesHistory())), []);
   const report = useMemo(() => dailyReport([...(orders ?? []), ...history], from, to), [orders, history, from, to]);
   const rows = filterRows(report.list, filter);
-  const minDay = shiftDay(today, import.meta.env.VITE_API_URL ? -365 : -HISTORY_DAYS);
   const hasSample = report.list.some((r) => r.sample);
 
   if (loading) return <Loading text="Memuat transaksi…" />;
@@ -125,34 +123,16 @@ export default function TransactionsPage() {
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader title="Transaksi" subtitle={`${from === to ? longDate(from) : `${longDate(from)} sampai ${longDate(to)}`}, jam WIB`}>
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:items-end">
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <Segmented
-              label="Periode transaksi"
-              className="min-w-0"
-              value={period}
-              onChange={(next) => {
-                if (next === 'custom' && period !== 'custom') {
-                  setCustomRange([shiftDay(today, 1 - period), today]);
-                }
-                setPeriod(next);
-              }}
-              options={PERIOD_OPTIONS}
-            />
-            <button
-              type="button"
-              onClick={() => downloadCsv(rows, from === to ? from : `${from}_${to}`)}
-              disabled={rows.length === 0}
-              className={cx(btn, 'min-h-[46px] bg-kopi-950 px-4 text-white hover:bg-kopi-800')}
-            >
-              <Download strokeWidth={1.75} className="size-4" aria-hidden="true" />
-              Unduh CSV
-            </button>
-          </div>
-          {period === 'custom' && (
-            <DateRange from={customRange[0]} to={customRange[1]} min={minDay} max={today} onChange={setCustomRange} />
-          )}
-        </div>
+        <PeriodPicker label="Periode transaksi" value={period} onChange={setPeriod} today={today} />
+        <button
+          type="button"
+          onClick={() => downloadCsv(rows, from === to ? from : `${from}_${to}`)}
+          disabled={rows.length === 0}
+          className={cx(btn, 'min-h-[46px] bg-kopi-950 px-4 text-white hover:bg-kopi-800')}
+        >
+          <Download strokeWidth={1.75} className="size-4" aria-hidden="true" />
+          Unduh CSV
+        </button>
       </PageHeader>
 
       <section aria-label="Rekap periode" className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -195,7 +175,7 @@ export default function TransactionsPage() {
           ) : (
             <ul className="divide-y divide-(--staff-line)">
               {rows.map((r) => (
-                <Row key={r.id} r={r} withDate={span > 1} />
+                <Row key={r.id} r={r} withDate={from !== to} />
               ))}
             </ul>
           )}
