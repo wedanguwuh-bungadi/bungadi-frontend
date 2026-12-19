@@ -175,16 +175,28 @@ export function OfflineBanner({ online }) {
   );
 }
 
+let sheetLockCount = 0;
+
 // Panel bawah di HP, dialog terpusat di laptop — atau layar penuh (fullScreen) untuk chat HP
 export function Sheet({ open, onClose, title, subtitle = null, fullScreen = false, children, footer = null }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
+    if (sheetLockCount === 0) {
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      document.body.style.overscrollBehavior = 'none';
+    }
+    sheetLockCount += 1;
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      sheetLockCount = Math.max(0, sheetLockCount - 1);
+      if (sheetLockCount === 0) {
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        document.body.style.overscrollBehavior = '';
+      }
     };
   }, [open, onClose]);
 
@@ -192,14 +204,14 @@ export function Sheet({ open, onClose, title, subtitle = null, fullScreen = fals
   return (
     <div
       className={cx(
-        'fixed inset-0 z-50 flex justify-center sm:items-center sm:p-4',
+        'fixed inset-0 z-50 flex justify-center overflow-hidden overscroll-none sm:items-center sm:p-4',
         fullScreen ? 'items-stretch' : 'items-end',
       )}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="absolute inset-0 animate-fade-in bg-kopi-950/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 touch-none animate-fade-in bg-kopi-950/50 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={cx(
           'relative flex w-full animate-slide-up flex-col bg-kertas shadow-lift',
@@ -222,7 +234,7 @@ export function Sheet({ open, onClose, title, subtitle = null, fullScreen = fals
             <X strokeWidth={1.75} className="size-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         {footer && (
           <div
             className={cx(
@@ -269,10 +281,148 @@ export const Spinner = ({ className = 'size-5' }) => (
   <LoaderCircle strokeWidth={1.5} className={cx(className, 'animate-spin')} aria-label="Memuat" />
 );
 
+export const Skeleton = ({ className }) => (
+  <div className={cx('animate-pulse rounded-[8px] bg-kopi-200/70', className)} aria-hidden="true" />
+);
+
 export function Loading({ text = 'Memuat…' }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-kopi-600">
-      <Spinner /> {text}
+    <div className="mx-auto max-w-[1120px] space-y-4 px-4 py-8 sm:px-6 lg:px-10" role="status" aria-label={text}>
+      <Skeleton className="h-7 w-48" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="rounded-[10px] border border-kopi-200/80 bg-kertas p-4">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="mt-2.5 h-3 w-full" />
+            <Skeleton className="mt-4 h-5 w-1/3" />
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">{text}</span>
+    </div>
+  );
+}
+
+export function MenuSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Memuat daftar menu"
+      className="mx-auto max-w-[1800px] px-4 pt-5 sm:px-6 lg:grid lg:grid-cols-[224px_1fr] lg:items-start lg:gap-7 lg:px-8 lg:pt-6 xl:grid-cols-[224px_1fr_320px]"
+    >
+      {/* Sidebar kiri skeleton (lg+) */}
+      <div className="hidden space-y-2 lg:block">
+        <Skeleton className="h-3.5 w-20" />
+        {Array.from({ length: 7 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+
+      {/* Konten utama */}
+      <div className="min-w-0 space-y-7">
+        {/* Paling sering dipesan */}
+        <div>
+          <Skeleton className="h-6 w-44" />
+          <div className="mt-3 flex gap-3.5 overflow-hidden sm:grid sm:grid-cols-3 lg:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="w-[144px] shrink-0 sm:w-auto">
+                <Skeleton className="h-[170px] w-full sm:aspect-[4/4.2] sm:h-auto" />
+                <Skeleton className="mt-2 h-4 w-3/4" />
+                <Skeleton className="mt-1.5 h-3.5 w-1/2" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bar kategori mobile */}
+        <div className="flex gap-2 overflow-hidden lg:hidden">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-[38px] w-24 shrink-0" />
+          ))}
+        </div>
+
+        {/* Grid menu */}
+        <div>
+          <Skeleton className="h-6 w-40" />
+          <div className="mt-4 grid gap-3.5 sm:grid-cols-2 2xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3.5 rounded-[10px] border border-kopi-200/80 bg-kertas p-3">
+                <Skeleton className="size-[84px] shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-full" />
+                  <div className="flex items-center justify-between pt-1">
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-8 w-20" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Panel kanan skeleton (xl+) */}
+      <div className="hidden rounded-[12px] border border-kopi-200 bg-kertas p-5 xl:block">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="mt-3 h-3.5 w-full" />
+        <Skeleton className="mt-2 h-3.5 w-4/5" />
+        <Skeleton className="mt-5 h-11 w-full" />
+      </div>
+      <span className="sr-only">Memuat daftar menu…</span>
+    </div>
+  );
+}
+
+export function OrdersSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat daftar pesanan" className="mx-auto max-w-[1120px] px-4 pt-5 sm:px-6 md:pt-6 lg:px-10">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="rounded-[8px] border border-kopi-200 bg-kertas p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-kopi-200 pt-3">
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-5 w-20" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">Memuat daftar pesanan…</span>
+    </div>
+  );
+}
+
+export function AdminSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat data admin" className="space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-3.5 w-64" />
+        </div>
+        <Skeleton className="h-11 w-72" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="rounded-[12px] border border-(--staff-line) bg-white p-5">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="mt-3 h-7 w-32" />
+            <Skeleton className="mt-3 h-3 w-3/4" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-[12px] border border-(--staff-line) bg-white p-5">
+        <Skeleton className="h-5 w-44" />
+        <Skeleton className="mt-4 h-52 w-full" />
+      </div>
+      <span className="sr-only">Memuat data…</span>
     </div>
   );
 }

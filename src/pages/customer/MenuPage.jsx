@@ -18,7 +18,7 @@ import { FAB_DRAG_THRESHOLD, FAB_EDGE, FAB_SIZE, FAB_TOP, clampFab, snapFab } fr
 import { cartKey, cartLines, priceRange } from '../../utils/order';
 import {
   EmptyState,
-  Loading,
+  MenuSkeleton,
   MenuThumb,
   Sheet,
   Stepper,
@@ -33,13 +33,13 @@ function DishDetailSheet({ item, onClose, canOrder }) {
   const { addItems } = useSession();
   const [choiceId, setChoiceId] = useState(item?.option?.choices[0]?.id ?? null);
   const [qty, setQty] = useState(1);
-  const [itemNote, setItemNote] = useState('');
+  const [portionNotes, setPortionNotes] = useState(['']);
 
   useEffect(() => {
     if (item) {
       setChoiceId(item.option?.choices[0]?.id ?? null);
       setQty(1);
-      setItemNote('');
+      setPortionNotes(['']);
     }
   }, [item]);
 
@@ -48,12 +48,26 @@ function DishDetailSheet({ item, onClose, canOrder }) {
   const activeChoice = item.option?.choices.find((c) => c.id === choiceId);
   const unitPrice = activeChoice?.price ?? item.price;
 
+  const updateQty = (next) => {
+    const safe = Math.max(1, next);
+    setQty(safe);
+    setPortionNotes((prev) => Array.from({ length: safe }, (_, i) => prev[i] ?? ''));
+  };
+
+  const updateNote = (index, val) => {
+    setPortionNotes((prev) => {
+      const next = Array.from({ length: qty }, (_, i) => prev[i] ?? '');
+      next[index] = val;
+      return next;
+    });
+  };
+
   const handleAdd = () => {
     addItems([
       {
         key: cartKey(item.id, choiceId),
         qty,
-        note: itemNote.trim(),
+        notes: portionNotes.slice(0, qty).map((n) => n.trim()),
       },
     ]);
     onClose();
@@ -68,7 +82,7 @@ function DishDetailSheet({ item, onClose, canOrder }) {
       footer={
         canOrder ? (
           <div className="flex items-center gap-3">
-            <Stepper value={qty} onChange={(next) => setQty(Math.max(1, next))} />
+            <Stepper value={qty} onChange={updateQty} />
             <button type="button" onClick={handleAdd} className={cx(btnPrimary, 'flex-1')}>
               Tambah · {formatRupiah(unitPrice * qty)}
             </button>
@@ -122,17 +136,30 @@ function DishDetailSheet({ item, onClose, canOrder }) {
 
       {canOrder && (
         <div className="mt-5">
-          <label htmlFor="dish-note" className="block text-[14px] font-semibold text-kopi-900">
-            Catatan dapur (opsional)
-          </label>
-          <input
-            id="dish-note"
-            type="text"
-            value={itemNote}
-            onChange={(e) => setItemNote(e.target.value)}
-            placeholder="Contoh: gula dipisah, tidak terlalu manis, tanpa es"
-            className={cx(input, 'mt-1.5')}
-          />
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="dish-note-0" className="block text-[14px] font-semibold text-kopi-900">
+              {qty > 1 ? `Catatan per porsi (${qty} porsi, opsional)` : 'Catatan dapur (opsional)'}
+            </label>
+          </div>
+          <div className="mt-2 space-y-2">
+            {Array.from({ length: qty }).map((_, idx) => (
+              <div key={idx} className={qty > 1 ? 'flex items-center gap-2' : undefined}>
+                {qty > 1 && (
+                  <label htmlFor={`dish-note-${idx}`} className="w-[54px] shrink-0 text-xs font-semibold text-kopi-600">
+                    Porsi {idx + 1}
+                  </label>
+                )}
+                <input
+                  id={`dish-note-${idx}`}
+                  type="text"
+                  value={portionNotes[idx] ?? ''}
+                  onChange={(e) => updateNote(idx, e.target.value)}
+                  placeholder={idx === 0 ? 'Contoh: gula dipisah, tidak terlalu manis, tanpa es' : `Catatan porsi ${idx + 1} (opsional)`}
+                  className={cx(input, qty > 1 && 'min-h-[42px] text-[13px]')}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </Sheet>
@@ -486,7 +513,7 @@ export default function MenuPage() {
         </div>
       </header>
 
-      {loading && <Loading text="Memuat daftar menu…" />}
+      {loading && <MenuSkeleton />}
 
       {error && (
         <div className="mx-auto mt-6 max-w-[1800px] px-4 sm:px-6 lg:px-8">

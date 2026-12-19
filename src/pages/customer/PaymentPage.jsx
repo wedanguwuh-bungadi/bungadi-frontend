@@ -6,7 +6,7 @@ import { useGroupOrder } from '../../lib/group';
 import { useMenu, useOnline } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { formatRupiah } from '../../utils/format';
-import { PAYMENT_METHODS, cartLines, lineName } from '../../utils/order';
+import { PAYMENT_METHODS, cartLines, expandOrderItems, lineName } from '../../utils/order';
 import { Loading, btnPrimary, cx } from '../../components/ui';
 
 const OPTIONS = [
@@ -91,7 +91,7 @@ export default function PaymentPage() {
         customerName: customerName.trim(),
         paymentMethod: method,
         paymentStatus: 'belum_bayar',
-        items: lines.map((l) => ({
+        items: expandOrderItems(lines).map((l) => ({
           menuId: l.menuId,
           choiceId: l.choiceId,
           qty: l.qty,

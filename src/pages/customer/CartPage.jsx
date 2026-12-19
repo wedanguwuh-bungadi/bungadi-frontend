@@ -206,19 +206,32 @@ export default function CartPage() {
                       <Stepper value={line.qty} onChange={(next) => setQty(line.key, next)} />
                     </div>
 
-                    {/* Catatan per item tetap terbawa dari detail hidangan & bisa disunting */}
-                    <div className="mt-2.5">
-                      <label htmlFor={`note-${line.key}`} className="sr-only">
-                        Catatan untuk {line.name}
-                      </label>
-                      <input
-                        id={`note-${line.key}`}
-                        type="text"
-                        value={line.note}
-                        onChange={(e) => setItemNote(line.key, e.target.value)}
-                        placeholder="Catatan hidangan ini (mis. gula dipisah)"
-                        className="w-full rounded-[6px] border border-kopi-200 bg-kopi-50/60 px-3 min-h-[44px] text-xs text-kopi-900 placeholder:text-kopi-500 focus:border-terakota-700 focus:bg-kertas"
-                      />
+                    {/* Catatan per porsi tetap terbawa dari detail hidangan & bisa disunting masing-masing */}
+                    <div className="mt-2.5 space-y-1.5">
+                      {line.notes.map((portionNote, idx) => (
+                        <div key={idx} className={line.qty > 1 ? 'flex items-center gap-2' : undefined}>
+                          {line.qty > 1 && (
+                            <label htmlFor={`note-${line.key}-${idx}`} className="w-[52px] shrink-0 text-[11.5px] font-semibold text-kopi-600">
+                              Porsi {idx + 1}
+                            </label>
+                          )}
+                          <label htmlFor={`note-${line.key}-${idx}`} className="sr-only">
+                            Catatan untuk {line.name} porsi {idx + 1}
+                          </label>
+                          <input
+                            id={`note-${line.key}-${idx}`}
+                            type="text"
+                            value={portionNote}
+                            onChange={(e) => setItemNote(line.key, e.target.value, idx)}
+                            placeholder={
+                              line.qty > 1
+                                ? `Catatan porsi ${idx + 1} (mis. gula dipisah)`
+                                : 'Catatan hidangan ini (mis. gula dipisah)'
+                            }
+                            className="w-full rounded-[6px] border border-kopi-200 bg-kopi-50/60 px-3 min-h-[40px] text-xs text-kopi-900 placeholder:text-kopi-500 focus:border-terakota-700 focus:bg-kertas"
+                          />
+                        </div>
+                      ))}
                     </div>
                   </li>
                 ))}

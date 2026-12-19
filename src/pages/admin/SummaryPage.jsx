@@ -8,7 +8,7 @@ import { formatDate, formatRupiah } from '../../utils/format';
 import { ACTIVE_STATUSES, ORDER_LATE_MINUTES, isPaid } from '../../utils/order';
 import { deltaPct } from '../../utils/salesSummary';
 import { ColumnChart, RankedBars } from '../../components/charts';
-import { Loading, PageHeader, PeriodPicker, cx, makePeriod, panel } from '../../components/ui';
+import { AdminSkeleton, PageHeader, PeriodPicker, cx, makePeriod, panel } from '../../components/ui';
 
 function Delta({ value, before }) {
   const pct = deltaPct(value, before);
@@ -108,7 +108,7 @@ export default function SummaryPage() {
     };
   }, [days, untilKey]);
 
-  if (!summary) return <Loading text="Menghitung ringkasan penjualan…" />;
+  if (!summary) return <AdminSkeleton />;
 
   const peakHour = summary.hourly.reduce(
     (best, h) => (h.orders > best.orders ? h : best),

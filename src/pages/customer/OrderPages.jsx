@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { setPaymentStatus } from '../../lib/api';
+import { useGroupOrder } from '../../lib/group';
 import { useOrder, useOrders } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { site } from '../../data/site';
@@ -23,6 +24,7 @@ import {
 import {
   EmptyState,
   Loading,
+  OrdersSkeleton,
   PaymentBadge,
   StatusBadge,
   btnPrimary,
@@ -343,13 +345,15 @@ export function OrderStatusPage() {
   );
 }
 
-// Daftar pesanan dari perangkat pelanggan ini (/pesanan)
+// Daftar pesanan dari perangkat pelanggan ini & group order miliknya (/pesanan)
 export function MyOrdersPage() {
-  const { myOrderIds, table } = useSession();
+  const { myOrderIds } = useSession();
+  const { group } = useGroupOrder();
   const { data: orders, loading } = useOrders();
 
+  const groupOrderId = group?.order_id ?? null;
   const mine = (orders ?? [])
-    .filter((o) => myOrderIds.includes(o.id) || (table && o.tableCode === table.code))
+    .filter((o) => myOrderIds.includes(o.id) || (groupOrderId && o.id === groupOrderId))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   return (
@@ -369,7 +373,7 @@ export function MyOrdersPage() {
       </header>
 
       {loading ? (
-        <Loading text="Memuat daftar pesanan…" />
+        <OrdersSkeleton />
       ) : mine.length === 0 ? (
         <EmptyState icon={ClipboardList} title="Belum ada pesanan">
           <p>Pesanan yang kamu kirim dari meja ini akan tampil di sini dan ter-update otomatis.</p>

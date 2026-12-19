@@ -5,7 +5,7 @@ import { useOrders } from '../../lib/hooks';
 import { HISTORY_DAYS, generateSalesHistory } from '../../data/salesSample';
 import { formatRupiah } from '../../utils/format';
 import { dailyReport, dayKey, filterRows, historyToRows, toCsv } from '../../utils/dailyReport';
-import { Loading, PageHeader, PaymentBadge, PeriodPicker, Segmented, StatusBadge, btn, cx, makePeriod, panel } from '../../components/ui';
+import { AdminSkeleton, PageHeader, PaymentBadge, PeriodPicker, Segmented, StatusBadge, btn, cx, makePeriod, panel } from '../../components/ui';
 
 const longDate = (day) =>
   new Date(`${day}T12:00:00+07:00`).toLocaleDateString('id-ID', {
@@ -91,7 +91,7 @@ export default function TransactionsPage() {
   const rows = filterRows(report.list, filter);
   const hasSample = report.list.some((r) => r.sample);
 
-  if (loading) return <Loading text="Memuat transaksi…" />;
+  if (loading) return <AdminSkeleton />;
 
   const kpis = [
     {

@@ -31,8 +31,11 @@ export default function GroupWatcher() {
       const item = menu.find((m) => m.id === it.menu_id);
       const choice = item?.option?.choices.find((c) => c.name.toLowerCase() === it.variant_name?.toLowerCase());
       const key = cartKey(it.menu_id, choice?.id ?? null);
-      nextCart[key] = (nextCart[key] ?? 0) + it.quantity;
-      if (it.note) notes[key] = it.note;
+      const prevQty = nextCart[key] ?? 0;
+      nextCart[key] = prevQty + it.quantity;
+      const list = notes[key] ?? Array.from({ length: prevQty }, () => '');
+      for (let i = 0; i < it.quantity; i += 1) list.push(it.note ?? '');
+      if (list.some((n) => n.trim())) notes[key] = list;
     });
     replaceCart(nextCart, notes);
     markGroupCartSynced(cartLines(menu, nextCart, notes));

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clearGroupMembership, getGroupMembership, getGroupOrder, saveMyGroupItems, subscribe } from './api';
+import { expandOrderItems } from '../utils/order';
 
 // Snapshot group order milik HP ini, ikut berubah lewat socket `group_order:updated`
 export function useGroupOrder() {
@@ -57,7 +58,8 @@ export function useGroupOrder() {
 let timer = null;
 let lastSig = null;
 
-const toItems = (lines) => lines.map((l) => ({ menuId: l.menuId, choice: l.choice, qty: l.qty, note: l.note }));
+const toItems = (lines) =>
+  expandOrderItems(lines).map((l) => ({ menuId: l.menuId, choice: l.choice, qty: l.qty, note: l.note }));
 const signature = (lines) => JSON.stringify(toItems(lines));
 
 // Tandai isi keranjang ini sudah sama dengan server, supaya tidak dikirim ulang
