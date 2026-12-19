@@ -357,6 +357,16 @@ export async function getOrders() {
   return list(await req(`/tables/${code}/orders?include_completed=true`), 'orders').map(toOrder);
 }
 
+// Transaksi admin: pesanan live + histori (sintetis) dalam rentang WIB; backend membatasi 200 per halaman
+export async function getTransactions(from, to) {
+  const path = (page) => `/orders?data_source=all&start_date=${from}&end_date=${to}&limit=200&page=${page}`;
+  const first = await req(path(1));
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, (first.pagination?.total_pages ?? 1) - 1) }, (_, i) => req(path(i + 2))),
+  );
+  return [first, ...rest].flatMap((d) => list(d, 'orders')).map(toOrder);
+}
+
 export async function getOrder(id) {
   try {
     const order = toOrder(await req(`/orders/${encodeURIComponent(id)}`));

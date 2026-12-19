@@ -19,6 +19,7 @@ export const {
   deleteTable,
   createOrder,
   getOrders,
+  getTransactions,
   getOrder,
   updateOrderStatus,
   updateOrderTable,

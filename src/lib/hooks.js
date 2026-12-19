@@ -25,6 +25,13 @@ export const useMenu = () => useLiveData(api.getMenu, 'menu');
 export const useTables = () => useLiveData(api.getTables, 'tables');
 export const useSettings = () => useLiveData(api.getSettings, 'settings');
 export const useOrders = () => useLiveData(api.getOrders, 'orders');
+export function useTransactions(from, to) {
+  const key = `${from}_${to}`;
+  const load = useCallback(() => api.getTransactions(from, to).then((rows) => ({ key, rows })), [from, to, key]);
+  const { data, ...rest } = useLiveData(load, 'orders');
+  // pending: data yang tampil masih milik rentang sebelumnya
+  return { ...rest, data: data?.rows ?? null, pending: data?.key !== key };
+}
 export const useBestSellers = () => useLiveData(api.getBestSellers, 'orders|menu');
 
 export function useOrder(id) {

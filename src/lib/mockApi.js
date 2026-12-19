@@ -369,6 +369,11 @@ export async function createOrder({
 }
 
 // GET /api/orders
+// Transaksi admin: pesanan demo + riwayat contoh (dailyReport yang menyaring rentang tanggal)
+export async function getTransactions() {
+  return [...(await getOrders()), ...historyToRows(generateSalesHistory())];
+}
+
 export async function getOrders() {
   await wait(100);
   return seedDemoOrdersIfEmpty();
