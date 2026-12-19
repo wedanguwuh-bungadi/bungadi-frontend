@@ -8,15 +8,7 @@ import { formatDate, formatRupiah } from '../../utils/format';
 import { ACTIVE_STATUSES, ORDER_LATE_MINUTES, isPaid } from '../../utils/order';
 import { deltaPct } from '../../utils/salesSummary';
 import { ColumnChart, RankedBars } from '../../components/charts';
-import { DateRange, Loading, PageHeader, Segmented, cx, panel } from '../../components/ui';
-
-const PERIODS = [
-  { days: 1, label: 'Hari ini' },
-  { days: 7, label: '7 hari' },
-  { days: 14, label: '14 hari' },
-  { days: 30, label: '30 hari' },
-  { days: 'custom', label: 'Pilih tanggal' },
-];
+import { DateRange, Loading, PERIOD_OPTIONS, PageHeader, Segmented, cx, panel } from '../../components/ui';
 
 function Delta({ value, before }) {
   const pct = deltaPct(value, before);
@@ -156,13 +148,18 @@ export default function SummaryPage() {
             : `Dibanding ${isToday ? 'hari yang sama minggu lalu, sampai jam ini' : `${days} hari sebelumnya`}.`
         }
       >
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:items-end">
           <Segmented
             label="Periode"
             className="min-w-0"
             value={period}
-            onChange={setPeriod}
-            options={PERIODS.map((p) => ({ id: p.days, label: p.label }))}
+            onChange={(next) => {
+              if (next === 'custom' && period !== 'custom') {
+                setRange([shiftDay(today, 1 - period), today]);
+              }
+              setPeriod(next);
+            }}
+            options={PERIOD_OPTIONS}
           />
           {custom && <DateRange from={range[0]} to={range[1]} min={shiftDay(today, -365)} max={today} onChange={setRange} />}
         </div>

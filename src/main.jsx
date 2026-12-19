@@ -10,6 +10,7 @@ import MenuPage from './pages/customer/MenuPage';
 import CartPage from './pages/customer/CartPage';
 import PaymentPage from './pages/customer/PaymentPage';
 import { MyOrdersPage, OrderStatusPage } from './pages/customer/OrderPages';
+import { GroupJoinPage } from './pages/customer/GroupPages';
 import { Loading } from './components/ui';
 
 // Halaman pelanggan sengaja tetap satu berkas: saat sinyal jelek, pindah ke keranjang/bayar tidak perlu mengunduh lagi.
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/pesan" element={<ScanPage />} />
             <Route path="/meja/:code" element={<TableEntryPage />} />
             <Route path="/menu" element={<MenuPage />} />
+            <Route path="/grup/:code" element={<GroupJoinPage />} />
             <Route element={<RequireTable />}>
               <Route path="/keranjang" element={<CartPage />} />
               <Route path="/pembayaran" element={<PaymentPage />} />

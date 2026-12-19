@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Banknote, ChevronLeft, ChevronRight, Download, QrCode } from 'lucide-react';
+import { Banknote, Download, QrCode } from 'lucide-react';
 import { useOrders } from '../../lib/hooks';
 import { HISTORY_DAYS, generateSalesHistory } from '../../data/salesSample';
 import { formatRupiah } from '../../utils/format';
 import { dailyReport, dayKey, filterRows, historyToRows, shiftDay, toCsv } from '../../utils/dailyReport';
-import { DateRange, Loading, PageHeader, PaymentBadge, Segmented, StatusBadge, btn, cx, iconBtn, panel } from '../../components/ui';
+import { DateRange, Loading, PERIOD_OPTIONS, PageHeader, PaymentBadge, Segmented, StatusBadge, btn, cx, panel } from '../../components/ui';
 
 const longDate = (day) =>
   new Date(`${day}T12:00:00+07:00`).toLocaleDateString('id-ID', {
@@ -81,13 +81,9 @@ function Row({ r, withDate }) {
 export default function TransactionsPage() {
   const { data: orders, loading } = useOrders();
   const today = dayKey(new Date());
-  const [[from, to], setRange] = useState([today, today]);
-  const span = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
-  // Panah menggeser seluruh rentang sepanjang jumlah harinya
-  const shiftRange = (dir) => {
-    const end = shiftDay(to, dir * span) > today ? today : shiftDay(to, dir * span);
-    setRange([shiftDay(end, 1 - span), end]);
-  };
+  const [period, setPeriod] = useState(1);
+  const [customRange, setCustomRange] = useState([shiftDay(today, -6), today]);
+  const [from, to] = period === 'custom' ? customRange : [shiftDay(today, 1 - period), today];
   const [filter, setFilter] = useState(useLocation().state?.filter ?? 'semua');
 
   // Riwayat contoh hanya untuk mode demo; dengan backend, semua transaksi asli dari server
@@ -129,42 +125,33 @@ export default function TransactionsPage() {
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader title="Transaksi" subtitle={`${from === to ? longDate(from) : `${longDate(from)} sampai ${longDate(to)}`}, jam WIB`}>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="flex w-full min-w-0 items-center rounded-[10px] bg-(--staff-track) p-[3px] sm:w-auto">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:w-auto sm:items-end">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <Segmented
+              label="Periode transaksi"
+              className="min-w-0"
+              value={period}
+              onChange={(next) => {
+                if (next === 'custom' && period !== 'custom') {
+                  setCustomRange([shiftDay(today, 1 - period), today]);
+                }
+                setPeriod(next);
+              }}
+              options={PERIOD_OPTIONS}
+            />
             <button
               type="button"
-              className={iconBtn}
-              onClick={() => shiftRange(-1)}
-              disabled={from <= minDay}
-              aria-label="Periode sebelumnya"
+              onClick={() => downloadCsv(rows, from === to ? from : `${from}_${to}`)}
+              disabled={rows.length === 0}
+              className={cx(btn, 'min-h-[46px] bg-kopi-950 px-4 text-white hover:bg-kopi-800')}
             >
-              <ChevronLeft strokeWidth={1.75} className="size-5" />
-            </button>
-            <DateRange from={from} to={to} min={minDay} max={today} onChange={setRange} />
-            <button
-              type="button"
-              className={iconBtn}
-              onClick={() => shiftRange(1)}
-              disabled={to >= today}
-              aria-label="Periode berikutnya"
-            >
-              <ChevronRight strokeWidth={1.75} className="size-5" />
+              <Download strokeWidth={1.75} className="size-4" aria-hidden="true" />
+              Unduh CSV
             </button>
           </div>
-          {(from !== today || to !== today) && (
-            <button type="button" onClick={() => setRange([today, today])} className="min-h-[44px] rounded-[8px] px-3 text-[14px] font-semibold text-kopi-700 hover:bg-kopi-100">
-              Hari ini
-            </button>
+          {period === 'custom' && (
+            <DateRange from={customRange[0]} to={customRange[1]} min={minDay} max={today} onChange={setCustomRange} />
           )}
-          <button
-            type="button"
-            onClick={() => downloadCsv(rows, from === to ? from : `${from}_${to}`)}
-            disabled={rows.length === 0}
-            className={cx(btn, 'min-h-[44px] bg-kopi-950 px-4 text-white hover:bg-kopi-800')}
-          >
-            <Download strokeWidth={1.75} className="size-4" aria-hidden="true" />
-            Unduh CSV
-          </button>
         </div>
       </PageHeader>
 

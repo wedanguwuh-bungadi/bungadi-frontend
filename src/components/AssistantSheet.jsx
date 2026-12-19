@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SendHorizontal, Sparkles } from 'lucide-react';
+import { RotateCcw, SendHorizontal, Sparkles } from 'lucide-react';
 import { askAssistant } from '../lib/api';
+import { useMenu } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { formatRupiah } from '../utils/format';
 import { cartKey, lineName } from '../utils/order';
@@ -13,35 +14,46 @@ const QUICK_PROMPTS = [
   '4 orang, anggaran 90rb, ingin jamu dingin dan camilan',
 ];
 
-function parsePrompt(text) {
-  const lower = text.toLowerCase();
+const INITIAL_BOT_MSG = {
+  role: 'bot',
+  text: 'Halo! Sebutkan jumlah orang, anggaran, dan selera rombonganmu (misalnya tanpa kopi atau mau yang hangat). Saya pilihkan dari menu yang tersedia hari ini.',
+};
 
-  let people = 4;
-  const pMatch = lower.match(/(\d+)\s*(orang|org|teman|tamu|pax|peserta)/);
+function parsePrompt(text, prev = null) {
+  const lower = text.toLowerCase();
+  // Normalisasi angka ribuan bertitik, mis. "150.000" → "150000"
+  const normalized = lower.replace(/\b(\d{1,3}(?:\.\d{3})+)\b/g, (m) => m.replace(/\./g, ''));
+
+  let people = prev?.people ?? 4;
+  const pMatch = normalized.match(/(\d+)\s*(orang|org|teman|tamu|pax|peserta)/);
   if (pMatch) people = Math.min(100, Math.max(1, Number(pMatch[1])));
 
-  let budget = 0;
-  const bMatch = lower.match(/(?:rp\.?\s*|anggaran\s*|budget\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)/i);
+  let budget = prev?.budget ?? 0;
+  const bMatch = normalized.match(/(?:rp\.?\s*|anggaran\s*|budget\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)\b/i);
   if (bMatch) {
     const val = Number(bMatch[1].replace(',', '.'));
     const unit = bMatch[2].toLowerCase();
     budget = unit.startsWith('j') ? Math.round(val * 1000000) : Math.round(val * 1000);
   } else {
-    const rawNum = lower.match(/(?:rp\.?\s*|anggaran\s*|budget\s*)(\d{5,7})/);
+    const rawNum = normalized.match(/(?:rp\.?\s*|anggaran\s*|budget\s*)?(\d{5,7})\b/);
     if (rawNum) budget = Number(rawNum[1]);
   }
 
   const preferences = [];
-  const exclude = [];
-  if (/(tanpa|tidak|nggak|gak|bukan|jangan|no)\s+(minum\s+)?kopi/.test(lower)) {
-    exclude.push('kopi');
-  } else if (/kopi/.test(lower)) {
+  const exclude = [...(prev?.exclude ?? [])];
+  if (/(tanpa|tidak|nggak|gak|bukan|jangan|no)\s+(minum\s+)?kopi/.test(normalized)) {
+    if (!exclude.includes('kopi')) exclude.push('kopi');
+  } else if (/kopi/.test(normalized)) {
     preferences.push('kopi');
+    const idx = exclude.indexOf('kopi');
+    if (idx !== -1) exclude.splice(idx, 1);
   }
-  if (/dingin|es|segar|jamu|kombucha/.test(lower)) preferences.push('dingin');
-  if (/hangat|panas|wedang/.test(lower)) preferences.push('hangat');
-  if (/makan|kenyang|berat|nasi|soto|pecel/.test(lower)) preferences.push('berat');
-  if (!preferences.length) preferences.push('hangat');
+  if (/dingin|es\b|segar|jamu|kombucha/.test(normalized)) preferences.push('dingin');
+  if (/hangat|panas|wedang/.test(normalized)) preferences.push('hangat');
+  if (/makan|kenyang|berat|nasi|soto|pecel/.test(normalized)) preferences.push('berat');
+  if (!preferences.length) {
+    preferences.push(...(prev?.preferences?.length ? prev.preferences : ['hangat']));
+  }
 
   return { people, budget, preferences, exclude };
 }
@@ -49,20 +61,46 @@ function parsePrompt(text) {
 export default function AssistantSheet({ open, onClose }) {
   const navigate = useNavigate();
   const { table, addItems } = useSession();
-  const [messages, setMessages] = useState([
-    {
-      role: 'bot',
-      text: 'Halo! Sebutkan jumlah orang, anggaran, dan selera rombonganmu (misalnya tanpa kopi atau mau yang hangat). Saya pilihkan dari menu yang tersedia hari ini.',
-    },
-  ]);
+  const { data: menu } = useMenu();
+  const [messages, setMessages] = useState([INITIAL_BOT_MSG]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [addedIndex, setAddedIndex] = useState(null);
+  const lastContextRef = useRef(null);
   const endRef = useRef(null);
 
   useEffect(() => {
     if (open) endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, open]);
+
+  const resetChat = () => {
+    lastContextRef.current = null;
+    setMessages([INITIAL_BOT_MSG]);
+    setDraft('');
+    setAddedIndex(null);
+  };
+
+  const resolveItems = (items, preferences = []) => {
+    if (!items?.length) return [];
+    const preferIce = preferences.includes('dingin') && !preferences.includes('hangat');
+    return items.map((it) => {
+      const found = menu?.find((m) => m.id === it.menuId || m.name.toLowerCase() === it.name?.toLowerCase());
+      let choiceId = it.choiceId ?? null;
+      let choice = it.choice ?? null;
+      if (found?.option && !choiceId) {
+        const picked =
+          found.option.choices.find((c) => c.id === (preferIce ? 'es' : 'panas')) ?? found.option.choices[0];
+        choiceId = picked?.id ?? null;
+        choice = picked?.name ?? null;
+      }
+      return {
+        ...it,
+        menuId: found?.id ?? it.menuId,
+        choiceId,
+        choice,
+      };
+    });
+  };
 
   const send = async (text) => {
     const clean = text.trim();
@@ -71,11 +109,19 @@ export default function AssistantSheet({ open, onClose }) {
     setMessages((prev) => [...prev, { role: 'user', text: clean }]);
     setBusy(true);
     try {
-      const parsed = parsePrompt(clean);
+      const parsed = parsePrompt(clean, lastContextRef.current);
+      lastContextRef.current = parsed;
       const res = await askAssistant({ prompt: clean, ...parsed });
+      const resolvedItems = resolveItems(res.items, parsed.preferences);
       setMessages((prev) => [
         ...prev,
-        { role: 'bot', text: res.reply, items: res.items, total: res.total, budget: parsed.budget },
+        {
+          role: 'bot',
+          text: res.reply,
+          items: resolvedItems,
+          total: res.total,
+          budget: parsed.budget,
+        },
       ]);
     } catch (err) {
       setMessages((prev) => [...prev, { role: 'bot', text: err.message || 'Gagal memuat rekomendasi.' }]);
@@ -136,23 +182,36 @@ export default function AssistantSheet({ open, onClose }) {
       }
     >
       <div className="space-y-3 pb-2">
+        {messages.length > 1 && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={resetChat}
+              className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium text-kopi-600 hover:bg-kopi-100 hover:text-kopi-950"
+            >
+              <RotateCcw strokeWidth={1.75} className="size-3.5" aria-hidden="true" />
+              Mulai ulang obrolan
+            </button>
+          </div>
+        )}
+
         {messages.map((m, idx) => (
           <div key={idx} className={cx('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
             <div
               className={cx(
-                'max-w-[92%] rounded-[16px] px-4 py-3 text-[14px] leading-relaxed',
+                'max-w-[92%] rounded-[14px] px-4 py-3 text-[14px] leading-relaxed',
                 m.role === 'user'
                   ? 'bg-terakota-700 text-kertas'
                   : 'border border-kopi-200 bg-kopi-50 text-kopi-900',
               )}
             >
-              <p>{m.text}</p>
+              <p className="whitespace-pre-line">{m.text}</p>
 
               {m.items?.length > 0 && (
                 <div className="mt-3 border-t border-kopi-200 pt-2.5">
                   <ul className="divide-y divide-kopi-200/70 text-[13px]">
-                    {m.items.map((it) => (
-                      <li key={`${it.menuId}-${it.choiceId}`} className="flex justify-between gap-2 py-1.5">
+                    {m.items.map((it, i) => (
+                      <li key={`${it.menuId}-${it.choiceId ?? 'def'}-${i}`} className="flex justify-between gap-2 py-1.5">
                         <span className="text-kopi-800">
                           <strong className="font-semibold text-kopi-950">{it.qty}×</strong> {lineName(it)}
                         </span>
@@ -166,6 +225,11 @@ export default function AssistantSheet({ open, onClose }) {
                     <span className="font-semibold text-kopi-800">Total</span>
                     <span className="font-bold tabular-nums text-terakota-800">{formatRupiah(m.total)}</span>
                   </div>
+                  {m.budget > 0 && m.total <= m.budget && (
+                    <p className="mt-1 text-xs font-medium text-[#166534]">
+                      Sisa anggaran {formatRupiah(m.budget - m.total)}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => applyRecommendation(m, idx)}
@@ -196,7 +260,7 @@ export default function AssistantSheet({ open, onClose }) {
                   key={q}
                   type="button"
                   onClick={() => send(q)}
-                  className="min-h-[44px] rounded-[12px] border border-kopi-200 bg-kertas px-3.5 py-2 text-left text-xs font-medium text-kopi-800 transition-colors hover:border-terakota-300 hover:bg-terakota-50"
+                  className="min-h-[44px] rounded-[10px] border border-kopi-200 bg-kertas px-3.5 py-2 text-left text-xs font-medium text-kopi-800 transition-colors hover:border-terakota-300 hover:bg-terakota-50"
                 >
                   {q}
                 </button>

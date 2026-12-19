@@ -204,7 +204,7 @@ export function Sheet({ open, onClose, title, subtitle = null, fullScreen = fals
         className={cx(
           'relative flex w-full animate-slide-up flex-col bg-kertas shadow-lift',
           fullScreen
-            ? 'h-dvh rounded-none border-0 sm:h-[min(844px,calc(100dvh-2rem))] sm:max-w-[420px] sm:rounded-[12px] sm:border sm:border-kopi-200'
+            ? 'h-dvh rounded-none border-0 sm:h-[min(844px,calc(100dvh-2rem))] sm:max-w-[540px] sm:rounded-[12px] sm:border sm:border-kopi-200'
             : 'max-h-[92dvh] rounded-t-[14px] border border-kopi-200 sm:max-w-lg sm:rounded-[12px]',
         )}
       >
@@ -516,16 +516,28 @@ export function OrderItemList({ items, className, large = false }) {
   );
 }
 
+// Pilihan rentang waktu bersama untuk halaman Ringkasan & Transaksi
+export const PERIOD_OPTIONS = [
+  { id: 1, label: 'Hari ini' },
+  { id: 7, label: '7 hari' },
+  { id: 30, label: '30 hari' },
+  { id: 'custom', label: 'Custom' },
+];
+
 // Rentang tanggal "dari – sampai" (tanggal WIB 'YYYY-MM-DD'); urutan dibalik otomatis bila terbalik
-export function DateRange({ from, to, min, max, onChange }) {
+export function DateRange({ from, to, min, max, onChange, className }) {
   const set = (a, b) => (a && b ? onChange(a <= b ? [a, b] : [b, a]) : undefined);
-  const input =
-    'min-h-[44px] w-0 min-w-0 flex-1 rounded-[8px] bg-white px-2 sm:w-auto sm:flex-none sm:px-2.5 text-[14px] font-medium text-kopi-950 shadow-[0_1px_2px_rgb(21_17_13/0.06)]';
+  const inputCls =
+    'min-h-[40px] w-0 min-w-0 flex-1 rounded-[8px] bg-white px-2.5 text-[13px] font-medium tabular-nums text-kopi-950 shadow-[0_1px_2px_rgb(21_17_13/0.06)] sm:w-auto sm:flex-none';
   return (
-    <div role="group" aria-label="Rentang tanggal" className="flex w-full min-w-0 flex-1 items-center gap-1.5 rounded-[10px] bg-(--staff-track) p-[3px] sm:w-auto sm:flex-none">
-      <input type="date" value={from} min={min} max={max} onChange={(e) => set(e.target.value, to)} aria-label="Dari tanggal" className={input} />
-      <span className="text-[13px] text-kopi-600" aria-hidden="true">–</span>
-      <input type="date" value={to} min={min} max={max} onChange={(e) => set(from, e.target.value)} aria-label="Sampai tanggal" className={input} />
+    <div
+      role="group"
+      aria-label="Rentang tanggal"
+      className={cx('inline-flex w-full min-w-0 items-center gap-1.5 rounded-[10px] bg-(--staff-track) p-[3px] sm:w-auto', className)}
+    >
+      <input type="date" value={from} min={min} max={max} onChange={(e) => set(e.target.value, to)} aria-label="Dari tanggal" className={inputCls} />
+      <span className="px-0.5 text-[12px] font-medium text-kopi-500" aria-hidden="true">s/d</span>
+      <input type="date" value={to} min={min} max={max} onChange={(e) => set(from, e.target.value)} aria-label="Sampai tanggal" className={inputCls} />
     </div>
   );
 }

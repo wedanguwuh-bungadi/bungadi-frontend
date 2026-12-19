@@ -24,9 +24,23 @@ export const {
   updateOrderTable,
   setPaymentStatus,
   payTable,
-  setOrderSplit,
   getBestSellers,
   getSalesSummary,
   askAssistant,
   resetDemoData,
 } = import.meta.env.VITE_API_URL ? remote : mock;
+
+// Group order hanya tersedia bila tersambung ke backend (butuh server untuk berbagi pilihan antar-HP)
+export const GROUP_ORDER_ENABLED = Boolean(import.meta.env.VITE_API_URL);
+export {
+  getGroupMembership,
+  clearGroupMembership,
+  createGroupOrder,
+  joinGroupOrder,
+  getGroupOrder,
+  saveMyGroupItems,
+  setGroupReady,
+  removeGroupMember,
+  cancelGroupOrder,
+  checkoutGroupOrder,
+} from './remoteApi';

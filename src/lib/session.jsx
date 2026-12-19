@@ -83,6 +83,8 @@ export function SessionProvider({ children }) {
         return { cart, itemNotes };
       }),
     clearCart: () => update(() => ({ cart: {}, itemNotes: {} })),
+    // Isi ulang keranjang dari pilihan yang tersimpan di server (group order di HP lain/reload)
+    replaceCart: (cart, itemNotes = {}) => update(() => ({ cart, itemNotes })),
     setCustomerName: (customerName) => update(() => ({ customerName })),
     addMyOrder: (id) => update((s) => ({ myOrderIds: [id, ...s.myOrderIds] })),
   };

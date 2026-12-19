@@ -13,7 +13,6 @@ import { setPaymentStatus } from '../../lib/api';
 import { useOrder, useOrders } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 import { site } from '../../data/site';
-import TableGroupBill from '../../components/TableGroupBill';
 import { formatRupiah, formatTime } from '../../utils/format';
 import {
   ORDER_STATUS,
@@ -188,157 +187,157 @@ export function OrderStatusPage() {
 
   return (
     <div className="min-h-dvh pb-10">
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-kopi-200/80 bg-kertas/95 px-4 py-3 backdrop-blur-sm">
-        <Link
-          to="/pesanan"
-          className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
-          aria-label="Ke daftar pesanan saya"
-        >
-          <ArrowLeft strokeWidth={1.75} className="size-5" />
-        </Link>
-        <h1 className="font-display text-[24px] leading-tight text-kopi-950">Status pesanan</h1>
-        <span className="w-[44px]" aria-hidden="true" />
+      <header className="sticky top-0 z-20 border-b border-kopi-200/80 bg-kertas/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-between px-4 py-3 sm:px-6 lg:px-10">
+          <Link
+            to="/pesanan"
+            className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
+            aria-label="Ke daftar pesanan saya"
+          >
+            <ArrowLeft strokeWidth={1.75} className="size-5" />
+          </Link>
+          <h1 className="font-display text-[24px] leading-tight text-kopi-950">Status pesanan</h1>
+          <span className="w-[44px]" aria-hidden="true" />
+        </div>
       </header>
 
-      <div className="space-y-4 px-4 pt-5">
-        {/* Ringkasan kode & status live */}
-        <section aria-live="polite">
-        <div className="overflow-hidden rounded-[10px] bg-kertas ring-1 ring-kopi-200">
-          <div className="bg-kopi-950 px-5 py-5 text-white">
-            <p className="text-xs text-white/65">
-              {order.customerName ? `Untuk ${order.customerName}, ` : ''}
-              {order.tableName}, {formatTime(order.createdAt)}
-            </p>
-            <div className="mt-1.5 flex items-center justify-between gap-3">
-              <p className="font-display text-[38px] leading-none">{order.code}</p>
-              <StatusBadge status={order.status} />
-            </div>
-          </div>
-          <div className="p-5">
-          <p className="text-sm leading-relaxed text-kopi-700">
-            {statusInfo.customerText}
-          </p>
-
-          {/* Jejak status langkah demi langkah */}
-          {order.status !== 'dibatalkan' && (
-            <ol className="relative mt-4 ml-[5px] space-y-3 border-l-2 border-dotted border-kopi-300 pl-5">
-              {STATUS_FLOW.map((step, i) => {
-                const done = i < currentIdx || order.status === 'selesai';
-                const current = i === currentIdx && order.status !== 'selesai';
-                const hist = order.statusHistory?.find((h) => h.status === step);
-                return (
-                  <li key={step} className="relative flex items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className={cx(
-                        'absolute -left-[27px] size-3 rounded-full border-2',
-                        done
-                          ? 'border-terakota-700 bg-terakota-700'
-                          : current
-                            ? 'border-terakota-700 bg-kertas ring-4 ring-terakota-700/15'
-                            : 'border-kopi-300 bg-kertas',
-                      )}
-                    />
-                    <div className="flex flex-1 items-baseline justify-between gap-2">
-                      <span
-                        className={cx(
-                          'text-sm',
-                          done || current ? 'font-semibold text-kopi-950' : 'text-kopi-500',
-                        )}
-                      >
-                        {ORDER_STATUS[step].label}
-                      </span>
-                      {hist && (
-                        <span className="text-xs tabular-nums text-kopi-600">{formatTime(hist.at)}</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          </div>
-        </div>
-        </section>
-
-        {/* Status pembayaran jujur */}
-        {order.status !== 'dibatalkan' &&
-          order.paymentMethod === 'qris' &&
-          order.paymentStatus === 'belum_bayar' && <QrisPaymentCard order={order} />}
-
-        {order.status !== 'dibatalkan' && order.paymentMethod === 'kasir' && order.paymentStatus === 'belum_bayar' && (
-          <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
-            <p className="font-semibold">Bayar dulu di kasir, ya</p>
-            <p className="mt-1 text-[13px] leading-relaxed">
-              Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas.
-            </p>
-            {order.orderType === 'meja' && (
-              <Link to="/pesanan" className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold underline underline-offset-2">
-                {order.paySeparately ? 'Lihat tagihan meja atau gabung ke grup' : `Masuk tagihan grup ${order.tableName}, lihat siapa saja yang ikut`}
-              </Link>
-            )}
-          </section>
-        )}
-
-        {order.status !== 'dibatalkan' && order.paymentStatus === 'menunggu_verifikasi' && (
-          <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
-            <p className="font-semibold">Menunggu konfirmasi kasir</p>
-            <p className="mt-1 text-xs leading-relaxed">
-              Kasir sedang mengecek transfer QRIS-mu. Pesanan mulai dibuat setelah lunas, halaman ini ikut berubah sendiri.
-            </p>
-          </section>
-        )}
-
-        {order.status !== 'dibatalkan' && order.paymentStatus === 'lunas' && (
-          <section className="flex items-start gap-3 rounded-[8px] border border-[#c2e4cc] bg-[#edf7f0] p-4 text-[#166534]">
-            <CheckCircle2 strokeWidth={1.75} className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-semibold">Pembayaran lunas</p>
-              <p className="mt-0.5 text-xs">
-                {paymentMethodLabel(order)}. Terima kasih sudah mampir.
-              </p>
-            </div>
-          </section>
-        )}
-
-        {/* Rincian hidangan */}
-        <section className="border-y border-kopi-200 py-4">
-          <h2 className="text-sm font-semibold text-kopi-950">Rincian pesanan</h2>
-          <ul className="mt-2 divide-y divide-kopi-100 text-sm">
-            {order.items.map((it, idx) => (
-              <li key={`${it.menuId}-${it.choiceId}-${idx}`} className="py-2.5">
-                <div className="flex justify-between gap-2">
-                  <span className="text-kopi-800">
-                    <strong className="font-semibold text-kopi-950">{it.qty}×</strong> {lineName(it)}
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums text-kopi-900">
-                    {formatRupiah(it.price * it.qty)}
-                  </span>
+      <div className="mx-auto max-w-[1120px] space-y-4 px-4 pt-5 sm:px-6 md:pt-6 lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-8 lg:space-y-0 lg:px-10">
+        {/* Kolom kiri: Status live & pembayaran */}
+        <div className="space-y-4">
+          <section aria-live="polite">
+            <div className="overflow-hidden rounded-[10px] bg-kertas ring-1 ring-kopi-200">
+              <div className="bg-kopi-950 px-5 py-5 text-white">
+                <p className="text-xs text-white/65">
+                  {order.customerName ? `Untuk ${order.customerName}, ` : ''}
+                  {order.tableName}, {formatTime(order.createdAt)}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-3">
+                  <p className="font-display text-[38px] leading-none">{order.code}</p>
+                  <StatusBadge status={order.status} />
                 </div>
-                {it.note && <p className="mt-0.5 text-xs text-terakota-700">Catatan: {it.note}</p>}
-              </li>
-            ))}
-          </ul>
+              </div>
+              <div className="p-5">
+                <p className="text-sm leading-relaxed text-kopi-700">
+                  {statusInfo.customerText}
+                </p>
 
+                {/* Jejak status langkah demi langkah */}
+                {order.status !== 'dibatalkan' && (
+                  <ol className="relative mt-4 ml-[5px] space-y-3 border-l-2 border-dotted border-kopi-300 pl-5">
+                    {STATUS_FLOW.map((step, i) => {
+                      const done = i < currentIdx || order.status === 'selesai';
+                      const current = i === currentIdx && order.status !== 'selesai';
+                      const hist = order.statusHistory?.find((h) => h.status === step);
+                      return (
+                        <li key={step} className="relative flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className={cx(
+                              'absolute -left-[27px] size-3 rounded-full border-2',
+                              done
+                                ? 'border-terakota-700 bg-terakota-700'
+                                : current
+                                  ? 'border-terakota-700 bg-kertas ring-4 ring-terakota-700/15'
+                                  : 'border-kopi-300 bg-kertas',
+                            )}
+                          />
+                          <div className="flex flex-1 items-baseline justify-between gap-2">
+                            <span
+                              className={cx(
+                                'text-sm',
+                                done || current ? 'font-semibold text-kopi-950' : 'text-kopi-500',
+                              )}
+                            >
+                              {ORDER_STATUS[step].label}
+                            </span>
+                            {hist && (
+                              <span className="text-xs tabular-nums text-kopi-600">{formatTime(hist.at)}</span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            </div>
+          </section>
 
-          <div className="mt-3 flex items-center justify-between border-t border-kopi-200 pt-3.5">
-            <span className="text-sm font-semibold text-kopi-900">Total</span>
-            <span className="text-[18px] font-bold tabular-nums text-kopi-950">
-              {formatRupiah(order.total)}
-            </span>
-          </div>
+          {/* Status pembayaran jujur */}
+          {order.status !== 'dibatalkan' &&
+            order.paymentMethod === 'qris' &&
+            order.paymentStatus === 'belum_bayar' && <QrisPaymentCard order={order} />}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <PaymentBadge status={order.paymentStatus} />
-            <span className="font-medium text-kopi-700">
-              {paymentMethodLabel(order)}
-            </span>
-          </div>
-        </section>
+          {order.status !== 'dibatalkan' && order.paymentMethod === 'kasir' && order.paymentStatus === 'belum_bayar' && (
+            <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
+              <p className="font-semibold">Bayar dulu di kasir, ya</p>
+              <p className="mt-1 text-[13px] leading-relaxed">
+                Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas.
+              </p>
+            </section>
+          )}
 
-        <Link to="/menu" className={cx(btnSecondary, 'w-full')}>
-          Pesan menu lain
-        </Link>
+          {order.status !== 'dibatalkan' && order.paymentStatus === 'menunggu_verifikasi' && (
+            <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
+              <p className="font-semibold">Menunggu konfirmasi kasir</p>
+              <p className="mt-1 text-xs leading-relaxed">
+                Kasir sedang mengecek transfer QRIS-mu. Pesanan mulai dibuat setelah lunas, halaman ini ikut berubah sendiri.
+              </p>
+            </section>
+          )}
+
+          {order.status !== 'dibatalkan' && order.paymentStatus === 'lunas' && (
+            <section className="flex items-start gap-3 rounded-[8px] border border-[#c2e4cc] bg-[#edf7f0] p-4 text-[#166534]">
+              <CheckCircle2 strokeWidth={1.75} className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold">Pembayaran lunas</p>
+                <p className="mt-0.5 text-xs">
+                  {paymentMethodLabel(order)}. Terima kasih sudah mampir.
+                </p>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Kolom kanan: Rincian hidangan & tombol pesan lagi */}
+        <aside className="space-y-4 lg:sticky lg:top-[84px]">
+          <section className="border-y border-kopi-200 py-4 lg:rounded-[10px] lg:border lg:bg-kopi-50/50 lg:p-5">
+            <h2 className="text-sm font-semibold text-kopi-950">Rincian pesanan</h2>
+            <ul className="mt-2 divide-y divide-kopi-100 text-sm">
+              {order.items.map((it, idx) => (
+                <li key={`${it.menuId}-${it.choiceId}-${idx}`} className="py-2.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-kopi-800">
+                      <strong className="font-semibold text-kopi-950">{it.qty}×</strong> {lineName(it)}
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-kopi-900">
+                      {formatRupiah(it.price * it.qty)}
+                    </span>
+                  </div>
+                  {it.note && <p className="mt-0.5 text-xs text-terakota-700">Catatan: {it.note}</p>}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 flex items-center justify-between border-t border-kopi-200 pt-3.5">
+              <span className="text-sm font-semibold text-kopi-900">Total</span>
+              <span className="text-[18px] font-bold tabular-nums text-kopi-950">
+                {formatRupiah(order.total)}
+              </span>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <PaymentBadge status={order.paymentStatus} />
+              <span className="font-medium text-kopi-700">
+                {paymentMethodLabel(order)}
+              </span>
+            </div>
+          </section>
+
+          <Link to="/menu" className={cx(btnSecondary, 'w-full')}>
+            Pesan menu lain
+          </Link>
+        </aside>
       </div>
     </div>
   );
@@ -355,16 +354,18 @@ export function MyOrdersPage() {
 
   return (
     <div className="min-h-dvh pb-10">
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-kopi-200/80 bg-kertas/95 px-4 py-3 backdrop-blur-sm">
-        <Link
-          to="/menu"
-          className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
-          aria-label="Kembali ke menu"
-        >
-          <ArrowLeft strokeWidth={1.75} className="size-5" />
-        </Link>
-        <h1 className="font-display text-[24px] leading-tight text-kopi-950">Pesanan saya</h1>
-        <span className="w-[44px]" aria-hidden="true" />
+      <header className="sticky top-0 z-20 border-b border-kopi-200/80 bg-kertas/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-between px-4 py-3 sm:px-6 lg:px-10">
+          <Link
+            to="/menu"
+            className="grid size-[44px] -ml-2 place-items-center rounded-[8px] text-kopi-700 hover:bg-kopi-50"
+            aria-label="Kembali ke menu"
+          >
+            <ArrowLeft strokeWidth={1.75} className="size-5" />
+          </Link>
+          <h1 className="font-display text-[24px] leading-tight text-kopi-950">Pesanan saya</h1>
+          <span className="w-[44px]" aria-hidden="true" />
+        </div>
       </header>
 
       {loading ? (
@@ -377,35 +378,34 @@ export function MyOrdersPage() {
           </Link>
         </EmptyState>
       ) : (
-        <>
-        <TableGroupBill className="mx-4 mt-5" />
-        <ul className="space-y-3 px-4 pt-5">
-          {mine.map((o) => (
-            <li key={o.id}>
-              <Link
-                to={`/pesanan/${o.id}`}
-                className="block rounded-[8px] border border-kopi-200 bg-kertas p-4 transition-colors hover:border-kopi-400"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[15px] font-semibold text-kopi-950">
-                      {o.code}, {o.tableName}
-                    </p>
-                    <p className="mt-0.5 text-xs text-kopi-600">
-                      {o.customerName || 'Pelanggan'}, {formatTime(o.createdAt)}
-                    </p>
+        <div className="mx-auto max-w-[1120px] px-4 pt-5 sm:px-6 md:pt-6 lg:px-10">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {mine.map((o) => (
+              <li key={o.id}>
+                <Link
+                  to={`/pesanan/${o.id}`}
+                  className="block rounded-[8px] border border-kopi-200 bg-kertas p-4 transition-colors hover:border-kopi-400"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[15px] font-semibold text-kopi-950">
+                        {o.code}, {o.tableName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-kopi-600">
+                        {o.customerName || 'Pelanggan'}, {formatTime(o.createdAt)}
+                      </p>
+                    </div>
+                    <StatusBadge status={o.status} />
                   </div>
-                  <StatusBadge status={o.status} />
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-kopi-200 pt-2.5 text-sm">
-                  <PaymentBadge status={o.paymentStatus} />
-                  <span className="font-bold tabular-nums text-kopi-950">{formatRupiah(o.total)}</span>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        </>
+                  <div className="mt-3 flex items-center justify-between border-t border-kopi-200 pt-2.5 text-sm">
+                    <PaymentBadge status={o.paymentStatus} />
+                    <span className="font-bold tabular-nums text-kopi-950">{formatRupiah(o.total)}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

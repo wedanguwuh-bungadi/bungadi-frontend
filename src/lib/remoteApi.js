@@ -17,8 +17,8 @@ const listeners = new Set();
 const joined = new Map(); // room customer yang perlu di-join ulang saat reconnect
 let socket = null;
 
-function emit(type) {
-  listeners.forEach((fn) => fn({ type }));
+function emit(type, payload) {
+  listeners.forEach((fn) => fn({ type, payload }));
 }
 
 function connectSocket() {
@@ -27,11 +27,15 @@ function connectSocket() {
   socket.on('connect', () => {
     joined.forEach((payload, event) => socket.emit(event.split('|')[0], payload));
     emit('orders'); // ambil ulang yang mungkin terlewat saat terputus
+    emit('group');
   });
-  ['order:created', 'order:paid', 'order:status_updated', 'payment:status_updated', 'order:split_updated'].forEach((e) =>
+  ['order:created', 'order:paid', 'order:status_updated', 'payment:status_updated'].forEach((e) =>
     socket.on(e, () => emit('orders')),
   );
   socket.on('menu:availability_updated', () => emit('menu'));
+  socket.on('group_order:updated', (group) => emit('group', group));
+  socket.on('group_order:member_removed', (p) => emit('group:removed', p));
+  socket.on('group_order:checked_out', (p) => emit('group:checked_out', p));
 }
 
 function join(event, payload) {
@@ -49,7 +53,7 @@ export function subscribe(fn) {
 
 // ---------- HTTP ----------
 
-async function req(path, { method = 'GET', body } = {}) {
+async function req(path, { method = 'GET', body, headers } = {}) {
   if (method !== 'GET' && !navigator.onLine) {
     throw new Error('Koneksi internet terputus. Pesanan belum terkirim — coba lagi setelah sinyal kembali.');
   }
@@ -58,7 +62,7 @@ async function req(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch(BASE + path, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...headers },
       body: body && JSON.stringify(body),
     });
   } catch {
@@ -265,7 +269,6 @@ function toOrder(o) {
     cashChange: o.cash_change ?? null,
     cashierName: o.cashier?.name ?? null,
     packagingType: o.packaging_type ?? null,
-    paySeparately: Boolean(o.pay_separately),
     createdAt: o.created_at,
     paidAt: o.paid_at ?? null,
     statusHistory: (o.status_history ?? [])
@@ -284,7 +287,6 @@ export async function createOrder({
   paymentStatus = 'belum_bayar',
   cashReceived = null,
   packagingType = null,
-  paySeparately = false,
 }) {
   const isTakeaway = orderType === 'bungkus' || String(tableCode).toUpperCase() === 'BUNGKUS';
   let tableId;
@@ -317,15 +319,8 @@ export async function createOrder({
       note: note?.trim() || '',
       ...(isTakeaway && { packaging_type: packagingType || 'Kemasan Standar + Kantong Ramah Lingkungan' }),
       payment_method: online ? 'midtrans' : 'kasir',
-      // hanya dikirim bila true, supaya tetap jalan di backend yang belum punya kolom ini
-      ...(paySeparately && !isTakeaway && { pay_separately: true }),
       items: lines,
     },
-  }).catch((err) => {
-    if (err.fields?.includes('pay_separately')) {
-      throw new Error('Server belum mendukung bayar sendiri. Pilih "Gabung tagihan" dulu, ya.');
-    }
-    throw err;
   });
 
   if (paymentStatus === 'lunas') {
@@ -408,25 +403,9 @@ export async function setPaymentStatus(id, paymentStatus, extra = {}) {
   return getOrder(id);
 }
 
-// Anggota rombongan memilih bayar sendiri (keluar dari tagihan grup) atau ikut grup
-export async function setOrderSplit(id, paySeparately) {
-  const order = await req(`/orders/${encodeURIComponent(id)}`);
-  try {
-    await req(`/orders/${order.order_code}/split`, { method: 'PATCH', body: { pay_separately: paySeparately } });
-  } catch (err) {
-    if (err.status === 404) throw new Error('Server belum mendukung pilihan bayar sendiri. Coba lagi setelah backend diperbarui.');
-    throw err;
-  }
-  emit('orders');
-  return getOrder(id);
-}
-
-// Satu pembayaran untuk semua pesanan grup yang belum lunas di meja (rombongan bayar sekali di kasir)
-export async function payTable(tableCode, { includeSeparate = false } = {}) {
-  await req(`/payments/cashier/table/${encodeURIComponent(tableCode)}/confirm`, {
-    method: 'POST',
-    body: includeSeparate ? { include_separate: true } : {},
-  });
+// Satu pembayaran untuk semua pesanan belum lunas di meja (rombongan bayar sekali di kasir)
+export async function payTable(tableCode) {
+  await req(`/payments/cashier/table/${encodeURIComponent(tableCode)}/confirm`, { method: 'POST', body: {} });
   emit('orders');
 }
 
@@ -483,20 +462,137 @@ export async function askAssistant({ prompt = '', people = 4, budget = 0, prefer
   });
   return {
     reply: data.reply,
-    items: data.recommended_items.map((it) => ({
+    items: (data.recommended_items ?? []).map((it) => ({
       menuId: it.menu_id,
-      choiceId: null,
-      choice: null,
+      choiceId: it.choice_id ?? null,
+      choice: it.choice_name ?? null,
       name: it.menu_name,
       price: it.unit_price,
       qty: it.quantity,
     })),
-    total: data.estimated_total,
-    offTopic: data.is_off_topic,
+    total: data.estimated_total ?? 0,
+    offTopic: Boolean(data.is_off_topic),
   };
 }
 
 // Data ada di server; tombol reset demo hanya memuat ulang tampilan
 export function resetDemoData() {
   ['menu', 'tables', 'orders'].forEach(emit);
+}
+
+// ---------- Group order (link undangan + draft per anggota) ----------
+
+const GROUP_KEY = 'bungadi.groupOrder';
+
+// Keanggotaan grup di HP ini: { groupCode, tableCode, memberId, memberToken, name, isHost }
+export function getGroupMembership() {
+  try {
+    return JSON.parse(localStorage.getItem(GROUP_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function clearGroupMembership() {
+  localStorage.removeItem(GROUP_KEY);
+  emit('group');
+}
+
+function saveMembership({ group_order: g, member, member_token: memberToken }) {
+  localStorage.setItem(
+    GROUP_KEY,
+    JSON.stringify({
+      groupCode: g.group_code,
+      tableCode: g.table.code,
+      memberId: member.id,
+      memberToken,
+      name: member.name,
+      isHost: member.is_host,
+    }),
+  );
+  join('join:group', { group_code: g.group_code });
+  emit('group', g);
+  return g;
+}
+
+const memberHeaders = () => {
+  const token = getGroupMembership()?.memberToken;
+  return token ? { 'X-Group-Member-Token': token } : {};
+};
+
+const groupPath = (path = '') => `/group-orders/${encodeURIComponent(getGroupMembership()?.groupCode ?? '')}${path}`;
+
+async function groupReq(path, options = {}) {
+  const group = await req(groupPath(path), { ...options, headers: memberHeaders() });
+  emit('group', group);
+  return group;
+}
+
+export async function createGroupOrder({ tableCode, hostName }) {
+  return saveMembership(
+    await req('/group-orders', { method: 'POST', body: { table_code: tableCode, host_name: hostName.trim() } }),
+  );
+}
+
+export async function joinGroupOrder(groupCode, name) {
+  const mine = getGroupMembership();
+  return saveMembership(
+    await req(`/group-orders/${encodeURIComponent(groupCode)}/join`, {
+      method: 'POST',
+      body: { name: name.trim() },
+      // token lama membuat join idempoten bila HP ini sudah anggota grup yang sama
+      headers: mine?.groupCode === groupCode ? { 'X-Group-Member-Token': mine.memberToken } : {},
+    }),
+  );
+}
+
+// Snapshot grup + current_member (null bila token tidak lagi terdaftar, mis. sudah dikeluarkan)
+export async function getGroupOrder(groupCode) {
+  const mine = getGroupMembership();
+  join('join:group', { group_code: groupCode });
+  return req(`/group-orders/${encodeURIComponent(groupCode)}`, {
+    headers: mine?.groupCode === groupCode ? { 'X-Group-Member-Token': mine.memberToken } : {},
+  });
+}
+
+// Ganti seluruh pilihan anggota sekaligus; selama masih memilih is_ready tetap false
+export const saveMyGroupItems = (items) =>
+  groupReq('/my-items', {
+    method: 'PUT',
+    body: {
+      items: items.map((it) => ({
+        menu_id: it.menuId,
+        variant_name: it.choice ?? null,
+        quantity: it.qty,
+        note: it.note?.trim() || '',
+      })),
+      is_ready: false,
+    },
+  });
+
+export const setGroupReady = (isReady) => groupReq('/ready', { method: 'PATCH', body: { is_ready: isReady } });
+
+export const removeGroupMember = (memberId) => groupReq(`/members/${memberId}`, { method: 'DELETE' });
+
+export async function cancelGroupOrder() {
+  await groupReq('/cancel', { method: 'POST', body: {} });
+  clearGroupMembership();
+}
+
+// Host: semua pilihan anggota jadi 1 pesanan resmi, lalu bayar seperti pesanan biasa
+export async function checkoutGroupOrder({ paymentMethod, customerName }) {
+  const online = paymentMethod === 'qris';
+  const data = await req(groupPath('/checkout'), {
+    method: 'POST',
+    body: { payment_method: online ? 'midtrans' : 'kasir', ...(customerName?.trim() && { customer_name: customerName.trim() }) },
+    headers: memberHeaders(),
+  });
+  const order = data.order;
+  const paymentUrl = online
+    ? await req('/payments/midtrans', { method: 'POST', body: { order_code: order.order_code } })
+        .then((p) => p.redirect_url)
+        .catch(() => null)
+    : null;
+  emit('orders');
+  return { ...toOrder(order), paymentUrl };
 }

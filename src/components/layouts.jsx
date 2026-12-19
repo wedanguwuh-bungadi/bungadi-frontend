@@ -3,21 +3,20 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react
 import { ExternalLink, LayoutDashboard, LogOut, QrCode, Receipt, UtensilsCrossed } from 'lucide-react';
 import { useOnline } from '../lib/hooks';
 import { useSession } from '../lib/session';
-import { getStaffSession, logoutStaff } from '../lib/api';
+import { GROUP_ORDER_ENABLED, getStaffSession, logoutStaff } from '../lib/api';
+import GroupWatcher from './GroupWatcher';
 import { Loading, OfflineBanner, cx } from './ui';
 
-// Tampilan pelanggan: penuh di HP; di tablet/laptop halaman menu melebar jadi grid, halaman lain kolom 640px
+// Tampilan pelanggan: penuh edge-to-edge dari HP hingga layar lebar (tanpa kotak sempit mengambang)
 export function CustomerLayout() {
   const online = useOnline();
-  const wide = useLocation().pathname === '/menu';
   return (
-    <div className="tamu-ui min-h-dvh sm:px-5 sm:py-5 lg:px-8">
-      <div className={cx('mx-auto min-h-dvh bg-kertas sm:min-h-[calc(100dvh-2.5rem)] sm:overflow-clip sm:rounded-[12px] sm:border sm:border-kopi-200 sm:shadow-soft', wide ? 'max-w-[1240px]' : 'max-w-[640px]')}>
-        <OfflineBanner online={online} />
-        <main>
-          <Outlet />
-        </main>
-      </div>
+    <div className="tamu-ui min-h-dvh bg-kertas">
+      <OfflineBanner online={online} />
+      {GROUP_ORDER_ENABLED && <GroupWatcher />}
+      <main>
+        <Outlet />
+      </main>
     </div>
   );
 }

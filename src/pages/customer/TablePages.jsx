@@ -58,7 +58,7 @@ function TablePicker({ onPick }) {
       {loading ? (
         <Loading text="Memuat daftar meja…" />
       ) : (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
           {(tables ?? []).map((t) => (
             <button
               key={t.code}
@@ -88,7 +88,7 @@ export function ScanPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col px-5 pt-4 pb-8">
+    <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col px-5 pt-4 pb-8">
       <div className="flex items-center justify-between">
         <Link
           to="/"
