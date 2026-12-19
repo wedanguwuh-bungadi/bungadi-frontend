@@ -310,7 +310,7 @@ export function PageHeader({ title, subtitle, children }) {
         <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-kopi-950">{title}</h1>
         {subtitle && <p className="mt-1 text-[13px] text-kopi-600">{subtitle}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>}
     </header>
   );
 }
@@ -513,5 +513,19 @@ export function OrderItemList({ items, className, large = false }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Rentang tanggal "dari – sampai" (tanggal WIB 'YYYY-MM-DD'); urutan dibalik otomatis bila terbalik
+export function DateRange({ from, to, min, max, onChange }) {
+  const set = (a, b) => (a && b ? onChange(a <= b ? [a, b] : [b, a]) : undefined);
+  const input =
+    'min-h-[44px] w-0 min-w-0 flex-1 rounded-[8px] bg-white px-2 sm:w-auto sm:flex-none sm:px-2.5 text-[14px] font-medium text-kopi-950 shadow-[0_1px_2px_rgb(21_17_13/0.06)]';
+  return (
+    <div role="group" aria-label="Rentang tanggal" className="flex w-full min-w-0 flex-1 items-center gap-1.5 rounded-[10px] bg-(--staff-track) p-[3px] sm:w-auto sm:flex-none">
+      <input type="date" value={from} min={min} max={max} onChange={(e) => set(e.target.value, to)} aria-label="Dari tanggal" className={input} />
+      <span className="text-[13px] text-kopi-600" aria-hidden="true">–</span>
+      <input type="date" value={to} min={min} max={max} onChange={(e) => set(from, e.target.value)} aria-label="Sampai tanggal" className={input} />
+    </div>
   );
 }

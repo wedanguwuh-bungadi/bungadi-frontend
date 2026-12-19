@@ -363,7 +363,7 @@ export default function MenuPage() {
   return (
     <div ref={containerRef} className="min-h-dvh pb-28">
       {/* Header halaman menu */}
-      <header className="sticky top-0 z-20 border-b border-kopi-200 bg-kertas/95 px-4 py-3 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 border-b border-kopi-200 bg-kertas/95 px-4 py-3 md:px-8 backdrop-blur-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="truncate font-display text-[28px] leading-none tracking-[-0.015em] text-kopi-950">Menu</h1>
@@ -445,8 +445,8 @@ export default function MenuPage() {
       {/* Paling laris minggu ini — paling atas agar langsung terlihat */}
       {!loading && !error && !query.trim() && bestSellers?.length > 0 && (
         <section className="mt-5">
-          <h2 className="px-4 font-display text-[22px] leading-tight text-kopi-950">Paling sering dipesan</h2>
-          <div className="mt-3 flex gap-3.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <h2 className="px-4 font-display text-[22px] md:px-8 leading-tight text-kopi-950">Paling sering dipesan</h2>
+          <div className="mt-3 flex gap-3.5 overflow-x-auto px-4 pb-2 md:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {bestSellers.slice(0, 5).map((item) => (
               <button
                 key={item.id}
@@ -471,7 +471,7 @@ export default function MenuPage() {
       {!loading && !error && (
         <nav
           aria-label="Kategori menu"
-          className="sticky top-[72px] z-10 mt-5 flex gap-5 overflow-x-auto border-b border-kopi-200 bg-kertas px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="sticky top-[72px] z-10 mt-5 flex gap-5 overflow-x-auto border-b border-kopi-200 bg-kertas px-4 md:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {[{ id: 'semua', shortName: 'Semua' }, ...categories].map((cat) => {
             const active = category === cat.id;
@@ -511,14 +511,14 @@ export default function MenuPage() {
       )}
 
       {!loading && !error && (
-        <div className="mt-5 space-y-8 px-4">
+        <div className="mt-5 space-y-8 px-4 md:px-8">
           {grouped.map((group) => (
             <section key={group.id}>
               <h2 className="border-b border-kopi-200 pb-2 font-display text-[24px] leading-tight text-kopi-950">
                 {group.name}
               </h2>
 
-              <ul className="divide-y divide-kopi-100">
+              <ul className="grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3">
                 {group.items.map((item) => {
                   const [minP, maxP] = priceRange(item);
                   const isSignature = ['wedang-uwuh-bungadi', 'kombucha', 'madu-jeruk'].includes(item.id);
@@ -526,7 +526,7 @@ export default function MenuPage() {
                     <li
                       key={item.id}
                       className={cx(
-                        'relative grid grid-cols-[92px_1fr] gap-x-3.5 py-4',
+                        'relative grid grid-cols-[92px_1fr] gap-x-3.5 border-b border-kopi-100 py-4',
                         !item.available && 'opacity-65',
                       )}
                     >
@@ -570,7 +570,7 @@ export default function MenuPage() {
         </div>
       )}
 
-      {/* Bilah keranjang mengambang — sejajar dengan frame HP */}
+      {/* Bilah keranjang mengambang; di layar lebar tetap selebar HP di tengah */}
       {canOrder && cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] p-4">
           <Link

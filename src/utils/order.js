@@ -1,4 +1,4 @@
-// Alur status pesanan: diterima → diproses → siap diantar → selesai
+// Alur status pesanan: diterima → diproses → siap diambil → selesai
 export const STATUS_FLOW = ['diterima', 'diproses', 'siap_diantar', 'selesai'];
 
 export const ORDER_STATUS = {
@@ -14,18 +14,18 @@ export const ORDER_STATUS = {
     customerText: 'Sedang disiapkan di dapur. Perkiraan siap sekitar 10 menit lagi.',
     badge: 'bg-[#eef4fb] text-[#1d4ed8] ring-1 ring-[#c9dcf7]',
     dot: 'bg-[#1d4ed8]',
-    action: 'Siap diantar',
+    action: 'Siap diambil',
   },
   siap_diantar: {
-    label: 'Siap diantar',
-    customerText: 'Pesanan sudah siap dan sedang diantar ke mejamu.',
+    label: 'Siap diambil',
+    customerText: 'Pesanan sudah siap. Silakan ambil di meja kasir.',
     badge: 'bg-[#edf7f0] text-[#166534] ring-1 ring-[#c2e4cc]',
     dot: 'bg-[#15803d]',
     action: 'Tandai selesai',
   },
   selesai: {
     label: 'Selesai',
-    customerText: 'Pesanan sudah diantar ke meja. Selamat menikmati!',
+    customerText: 'Pesanan sudah diambil. Selamat menikmati!',
     badge: 'bg-kopi-100 text-kopi-700 ring-1 ring-kopi-200',
     dot: 'bg-kopi-500',
     action: 'Selesai',

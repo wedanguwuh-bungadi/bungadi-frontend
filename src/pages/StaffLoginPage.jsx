@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { loginStaff } from '../lib/api';
 import { site } from '../data/site';
 import { STAFF_HOME } from '../components/layouts';
@@ -28,12 +28,6 @@ export default function StaffLoginPage() {
       setError(err.message);
       setLoading(false);
     }
-  };
-
-  const quickFill = (user) => {
-    setUsername(user);
-    setPassword('bungadi2026');
-    setError('');
   };
 
   return (
@@ -136,26 +130,6 @@ export default function StaffLoginPage() {
           </form>
           </div>
 
-          <div className="mt-4 rounded-[12px] bg-(--staff-track) p-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-kopi-800">
-              <ShieldCheck strokeWidth={1.75} className="size-4 text-kopi-600" aria-hidden="true" />
-              Akun demo
-            </p>
-            <p className="mt-1 text-xs text-kopi-600">
-              Sandi: <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-kopi-900">bungadi2026</code>
-            </p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => quickFill('kasir1')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
-                Isi akun kasir
-              </button>
-              <button type="button" onClick={() => quickFill('dapur1')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
-                Isi akun dapur
-              </button>
-              <button type="button" onClick={() => quickFill('admin')} className="min-h-[44px] rounded-[8px] bg-white px-3 text-xs font-semibold text-kopi-900 hover:bg-kopi-50">
-                Isi akun pemilik
-              </button>
-            </div>
-          </div>
         </div>
       </main>
     </div>

@@ -30,7 +30,12 @@ test('dailyReport memisah lunas, belum lunas, dan batal', () => {
   assert.equal(filterRows(r.list, 'belum').length, 1);
 });
 
+test('dailyReport rentang tanggal inklusif', () => {
+  const rows = [row({}), row({ createdAt: '2026-12-16T05:00:00Z' }), row({ createdAt: '2026-12-14T05:00:00Z' })];
+  assert.equal(dailyReport(rows, '2026-12-16', '2026-12-17').list.length, 2);
+});
+
 test('toCsv meng-escape koma dan kutip', () => {
   const csv = toCsv([row({ code: 'A1', customerName: 'Budi, "Pak RT"' })]);
-  assert.equal(csv.split('\n')[1], '12:00,A1,,"Budi, ""Pak RT""",1x Mendoan,Di kasir,lunas,selesai,8000');
+  assert.equal(csv.split('\n')[1], '2026-12-17,12:00,A1,,"Budi, ""Pak RT""",1x Mendoan,Di kasir,lunas,selesai,8000');
 });

@@ -27,6 +27,7 @@ import {
   logoutStaff,
   saveMenuItem,
   setPaymentStatus,
+  payTable,
   updateOrderStatus,
   updateOrderTable,
 } from '../../lib/api';
@@ -857,7 +858,7 @@ export default function CashierPage() {
     const fresh = readyIdsRef.current ? ready.filter((o) => !readyIdsRef.current.has(o.id)) : [];
     if (fresh.length) {
       if (soundOn) playSoftChime();
-      setToast(`Siap diantar: ${fresh.map((o) => `${o.tableName} (${o.code})`).join(', ')}`);
+      setToast(`Siap diambil: ${fresh.map((o) => `${o.tableName} (${o.code})`).join(', ')}`);
     }
     readyIdsRef.current = new Set(ready.map((o) => o.id));
   }, [orders, soundOn]);
@@ -894,7 +895,7 @@ export default function CashierPage() {
       };
       prev.orders.push(o);
       prev.total += o.total;
-      if (o.paymentStatus !== 'lunas' && o.paymentMethod !== 'qris') prev.unpaidTotal += o.total;
+      if (o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan') prev.unpaidTotal += o.total;
       groups.set(o.tableCode, prev);
     }
     return [...groups.values()];
@@ -1146,11 +1147,9 @@ export default function CashierPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                Promise.all(
-                                  group.orders
-                                    .filter((o) => o.paymentStatus !== 'lunas' && o.paymentMethod !== 'qris')
-                                    .map((o) => setPaymentStatus(o.id, 'lunas')),
-                                )
+                                payTable(group.tableCode)
+                                  .then(() => setToast(`${group.tableName} lunas.`))
+                                  .catch((err) => setToast(err.message))
                               }
                               className={cx(btn, 'w-full bg-kopi-950 text-white hover:bg-kopi-800')}
                             >
@@ -1172,7 +1171,7 @@ export default function CashierPage() {
               <div className="mt-5">
                 {finishedOrders.length === 0 ? (
                   <EmptyState icon={Check} title="Belum ada pesanan selesai">
-                    Pesanan yang sudah diantar atau dibatalkan tercatat di sini.
+                    Pesanan yang sudah diambil atau dibatalkan tercatat di sini.
                   </EmptyState>
                 ) : (
                   <ul className={cx(panel, 'divide-y divide-(--staff-line) overflow-hidden')}>

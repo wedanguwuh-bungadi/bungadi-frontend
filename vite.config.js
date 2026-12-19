@@ -81,5 +81,10 @@ export default defineConfig({
     // host: true agar halaman bisa dibuka dari HP di jaringan yang sama (untuk uji scan QR)
     host: true,
     port: 5173,
+    // Dev: teruskan API & socket ke backend Render supaya tidak kena CORS (localhost tidak ada di CORS_ORIGIN)
+    proxy: {
+      '/api': { target: 'https://bungadi-backend.onrender.com', changeOrigin: true },
+      '/socket.io': { target: 'https://bungadi-backend.onrender.com', changeOrigin: true, ws: true },
+    },
   },
 });

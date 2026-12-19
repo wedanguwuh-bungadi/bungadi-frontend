@@ -24,8 +24,13 @@ export function historyToRows(history) {
   }));
 }
 
-export function dailyReport(rows, day) {
-  const list = rows.filter((r) => dayKey(r.createdAt) === day).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+// Rekap satu hari atau rentang tanggal WIB (from..to, inklusif)
+export function dailyReport(rows, from, to = from) {
+  const list = rows
+    .filter((r) => {
+      const key = dayKey(r.createdAt);
+      return key >= from && key <= to;
+    }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   const sum = (arr) => arr.reduce((n, r) => n + r.total, 0);
   const cancelled = list.filter((r) => r.status === 'dibatalkan');
   const valid = list.filter((r) => r.status !== 'dibatalkan');
@@ -56,8 +61,9 @@ const cell = (v) => {
 
 // CSV untuk dibuka di Excel/Sheets; jam ditulis dalam WIB
 export function toCsv(list) {
-  const head = ['Jam (WIB)', 'Kode', 'Meja', 'Nama', 'Item', 'Metode', 'Status bayar', 'Status pesanan', 'Total'];
+  const head = ['Tanggal', 'Jam (WIB)', 'Kode', 'Meja', 'Nama', 'Item', 'Metode', 'Status bayar', 'Status pesanan', 'Total'];
   const lines = list.map((r) => [
+    dayKey(r.createdAt),
     new Date(new Date(r.createdAt).getTime() + WIB_OFFSET_MS).toISOString().slice(11, 16),
     r.code ?? 'contoh',
     r.orderType === 'bungkus' ? 'Bungkus' : (r.tableName ?? ''),

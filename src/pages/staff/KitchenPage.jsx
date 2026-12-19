@@ -8,10 +8,10 @@ import { ORDER_STATUS, isPaid, kitchenSince } from '../../utils/order';
 import { Loading, OrderHead, OrderItemList, cx, dragCard, orderTone, useDropColumn } from '../../components/ui';
 import { playSoftChime } from './chime';
 
-// Dapur hanya urus racikan: Baru → Diproses → Siap diantar. Tanpa harga & pembayaran.
+// Dapur hanya urus racikan: Baru → Diproses → Siap diambil. Tanpa harga & pembayaran.
 const COLUMNS = [
   { status: 'diterima', title: 'Baru', hint: 'Menunggu diracik', empty: 'Belum ada pesanan baru', icon: Inbox, action: 'Mulai proses', next: 'diproses' },
-  { status: 'diproses', title: 'Diproses', hint: 'Sedang diracik', empty: 'Tidak ada yang sedang diracik', icon: CookingPot, action: 'Siap diantar', next: 'siap_diantar', back: 'diterima' },
+  { status: 'diproses', title: 'Diproses', hint: 'Sedang diracik', empty: 'Tidak ada yang sedang diracik', icon: CookingPot, action: 'Siap diambil', next: 'siap_diantar', back: 'diterima' },
 ];
 
 function KitchenCard({ order, now, col, onMove }) {

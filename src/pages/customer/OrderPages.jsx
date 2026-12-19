@@ -98,10 +98,21 @@ function QrisPaymentCard({ order }) {
 
       {!expired ? (
         <>
-          <div className="mt-4 flex flex-col items-center rounded-[6px] border border-kopi-200 bg-white p-4">
-            <QRCodeSVG value={qrisPayload} size={184} fgColor="#15110d" level="M" />
-            <p className="mt-2.5 text-xs text-kopi-600">NMID {site.payment.qris.nmid}</p>
-          </div>
+          {!import.meta.env.VITE_API_URL ? (
+            <div className="mt-4 flex flex-col items-center rounded-[6px] border border-kopi-200 bg-white p-4">
+              <QRCodeSVG value={qrisPayload} size={184} fgColor="#15110d" level="M" />
+              <p className="mt-2.5 text-xs text-kopi-600">NMID {site.payment.qris.nmid}</p>
+            </div>
+          ) : order.paymentUrl ? (
+            <a href={order.paymentUrl} target="_blank" rel="noopener" className={cx(btnPrimary, 'mt-4 w-full')}>
+              <QrCode strokeWidth={1.75} className="size-4" aria-hidden="true" />
+              Buka kode QRIS (Midtrans)
+            </a>
+          ) : (
+            <p className="mt-4 rounded-[6px] bg-kertas-tua p-3 text-sm leading-relaxed text-kopi-700">
+              Pembayaran QRIS online belum bisa dibuka sekarang. Ganti ke Bayar di Kasir, pesananmu tetap tercatat.
+            </p>
+          )}
 
           <div className="mt-4 flex items-baseline justify-between border-y border-kopi-200 py-2.5">
             <span className="text-xs font-medium text-kopi-600">Total transfer</span>
@@ -260,6 +271,11 @@ export function OrderStatusPage() {
             <p className="mt-1 text-[13px] leading-relaxed">
               Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas.
             </p>
+            {order.orderType === 'meja' && (
+              <Link to="/pesanan" className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold underline underline-offset-2">
+                Datang rombongan? Lihat tagihan {order.tableName} dan bayar sekali
+              </Link>
+            )}
           </section>
         )}
 
@@ -335,6 +351,9 @@ export function MyOrdersPage() {
   const mine = (orders ?? [])
     .filter((o) => myOrderIds.includes(o.id) || (table && o.tableCode === table.code))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  // Tagihan semeja: pesanan dari semua HP di meja ini, cukup satu orang yang membayar di kasir
+  const unpaid = mine.filter((o) => o.orderType === 'meja' && o.status !== 'dibatalkan' && o.paymentStatus !== 'lunas');
+  const unpaidTotal = unpaid.reduce((n, o) => n + o.total, 0);
 
   return (
     <div className="min-h-dvh pb-10">
@@ -360,6 +379,18 @@ export function MyOrdersPage() {
           </Link>
         </EmptyState>
       ) : (
+        <>
+        {unpaid.length > 0 && table && (
+          <section aria-label="Tagihan meja" className="mx-4 mt-5 rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-[#7c3c09]">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm font-semibold">Tagihan {table.name}</p>
+              <p className="text-[20px] font-bold tabular-nums text-kopi-950">{formatRupiah(unpaidTotal)}</p>
+            </div>
+            <p className="mt-1 text-[13px] leading-relaxed">
+              {unpaid.length} pesanan belum dibayar. Cukup satu orang ke kasir, sebut <strong>{table.name}</strong>, dan semua pesanan di meja ini langsung lunas.
+            </p>
+          </section>
+        )}
         <ul className="space-y-3 px-4 pt-5">
           {mine.map((o) => (
             <li key={o.id}>
@@ -386,6 +417,7 @@ export function MyOrdersPage() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );

@@ -3,18 +3,19 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Clock, PackageX, Wallet, Wi
 import { Link } from 'react-router-dom';
 import { getSalesSummary, subscribe } from '../../lib/api';
 import { useMenu, useOrders, useSettings } from '../../lib/hooks';
-import { dayKey } from '../../utils/dailyReport';
+import { dayKey, shiftDay } from '../../utils/dailyReport';
 import { formatDate, formatRupiah } from '../../utils/format';
 import { ACTIVE_STATUSES, ORDER_LATE_MINUTES, isPaid } from '../../utils/order';
 import { deltaPct } from '../../utils/salesSummary';
 import { ColumnChart, RankedBars } from '../../components/charts';
-import { Loading, PageHeader, Segmented, cx, panel } from '../../components/ui';
+import { DateRange, Loading, PageHeader, Segmented, cx, panel } from '../../components/ui';
 
 const PERIODS = [
   { days: 1, label: 'Hari ini' },
   { days: 7, label: '7 hari' },
   { days: 14, label: '14 hari' },
   { days: 30, label: '30 hari' },
+  { days: 'custom', label: 'Pilih tanggal' },
 ];
 
 function Delta({ value, before }) {
@@ -96,19 +97,26 @@ function Attention() {
 }
 
 export default function SummaryPage() {
-  const [days, setDays] = useState(7);
+  const today = dayKey(new Date());
+  const [period, setPeriod] = useState(7);
+  const [range, setRange] = useState([shiftDay(today, -6), today]);
+  const custom = period === 'custom';
+  const days = custom ? Math.round((Date.parse(range[1]) - Date.parse(range[0])) / 86400000) + 1 : period;
+  const untilKey = custom ? range[1] : today;
   const [summary, setSummary] = useState(null);
 
   useEffect(() => {
     let active = true;
-    const load = () => getSalesSummary(days).then((s) => active && setSummary(s));
+    // Periode yang berakhir sebelum hari ini dihitung sampai akhir hari itu (WIB)
+    const until = untilKey === dayKey(new Date()) ? new Date() : new Date(`${untilKey}T23:59:59+07:00`);
+    const load = () => getSalesSummary(days, until).then((s) => active && setSummary(s));
     load();
     const unsub = subscribe((e) => e.type === 'orders' && load());
     return () => {
       active = false;
       unsub();
     };
-  }, [days]);
+  }, [days, untilKey]);
 
   if (!summary) return <Loading text="Menghitung ringkasan penjualan…" />;
 
@@ -142,14 +150,22 @@ export default function SummaryPage() {
     <div className="px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Ringkasan"
-        subtitle={`Dibanding ${isToday ? 'hari yang sama minggu lalu, sampai jam ini' : `${days} hari sebelumnya`}. Riwayat lama masih data contoh.`}
+        subtitle={
+          custom
+            ? `${formatDate(`${range[0]}T12:00:00+07:00`)} sampai ${formatDate(`${range[1]}T12:00:00+07:00`)}, dibanding ${days} hari sebelumnya.`
+            : `Dibanding ${isToday ? 'hari yang sama minggu lalu, sampai jam ini' : `${days} hari sebelumnya`}.`
+        }
       >
-        <Segmented
-          label="Periode"
-          value={days}
-          onChange={setDays}
-          options={PERIODS.map((p) => ({ id: p.days, label: p.label }))}
-        />
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <Segmented
+            label="Periode"
+            className="min-w-0"
+            value={period}
+            onChange={setPeriod}
+            options={PERIODS.map((p) => ({ id: p.days, label: p.label }))}
+          />
+          {custom && <DateRange from={range[0]} to={range[1]} min={shiftDay(today, -365)} max={today} onChange={setRange} />}
+        </div>
       </PageHeader>
 
       <Attention />
@@ -196,7 +212,7 @@ export default function SummaryPage() {
                 value: d.revenue,
               }))}
               format={formatRupiah}
-              labelEvery={days > 14 ? 3 : 1}
+              labelEvery={Math.max(1, Math.ceil(days / 14))}
               caption="Pendapatan harian Wedang Uwuh Bu Ngadi"
             />
           )}

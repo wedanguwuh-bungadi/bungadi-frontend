@@ -183,7 +183,7 @@ export default function PaymentPage() {
         )}
 
         {/* CTA bawah lapang (min-h 52px, padding lega) */}
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
           <div className="mb-2 flex items-baseline justify-between">
             <span className="text-xs font-medium text-kopi-600">
               {method === 'qris' ? 'Bayar lewat QRIS Kedai' : 'Bayar di Kasir'}

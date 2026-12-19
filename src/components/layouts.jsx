@@ -6,12 +6,13 @@ import { useSession } from '../lib/session';
 import { getStaffSession, logoutStaff } from '../lib/api';
 import { Loading, OfflineBanner, cx } from './ui';
 
-// Tampilan pelanggan: penuh di HP; di laptop tetap berbentuk frame HP fokus (max-w-[480px])
+// Tampilan pelanggan: penuh di HP; di tablet/laptop halaman menu melebar jadi grid, halaman lain kolom 640px
 export function CustomerLayout() {
   const online = useOnline();
+  const wide = useLocation().pathname === '/menu';
   return (
     <div className="tamu-ui min-h-dvh sm:px-5 sm:py-5 lg:px-8">
-      <div className="mx-auto min-h-dvh max-w-[480px] bg-kertas sm:min-h-[calc(100dvh-2.5rem)] sm:overflow-clip sm:rounded-[12px] sm:border sm:border-kopi-200 sm:shadow-soft">
+      <div className={cx('mx-auto min-h-dvh bg-kertas sm:min-h-[calc(100dvh-2.5rem)] sm:overflow-clip sm:rounded-[12px] sm:border sm:border-kopi-200 sm:shadow-soft', wide ? 'max-w-[1240px]' : 'max-w-[640px]')}>
         <OfflineBanner online={online} />
         <main>
           <Outlet />

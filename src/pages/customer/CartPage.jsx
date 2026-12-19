@@ -92,7 +92,7 @@ export default function CartPage() {
               Nama pemesan <span className="text-[#b42318]">*</span>
             </label>
             <p className="mt-0.5 text-xs text-kopi-600">
-              Supaya staf mudah mengantar saat satu meja diisi rombongan.
+              Supaya kasir mudah memanggilmu saat pesanan siap.
             </p>
             <input
               ref={nameRef}
@@ -167,7 +167,7 @@ export default function CartPage() {
           </Link>
 
           {/* Bilah bawah lanjut ke halaman Pilih Pembayaran */}
-          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
+          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[640px] border-t border-kopi-200 bg-kertas/95 px-4 py-3.5 backdrop-blur-sm">
             {nameError && (
               <p className="mb-2 flex items-center gap-1.5 rounded-[6px] bg-[#fdf1f0] px-3 py-1.5 text-xs font-semibold text-[#b42318]">
                 <AlertCircle strokeWidth={2} className="size-3.5 shrink-0" aria-hidden="true" />
