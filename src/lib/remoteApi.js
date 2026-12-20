@@ -8,7 +8,8 @@ import { getSettings, saveSettings } from './mockApi';
 
 export { getSettings, saveSettings };
 
-const BASE = import.meta.env.VITE_API_URL;
+// Di Vercel lewat domain sendiri (rewrite di vercel.json), karena CORS server hanya mengizinkan satu domain
+const BASE = location.hostname.endsWith('.vercel.app') ? '/api/v1' : import.meta.env.VITE_API_URL;
 const STAFF_AUTH_KEY = 'bungadi.v5.staffAuth';
 const CUSTOMER_SESSION_KEY = 'bungadi.v3.session';
 
