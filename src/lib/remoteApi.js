@@ -3,6 +3,7 @@
 import { io } from 'socket.io-client';
 import { categoryDefaultImage, initialMenu, initialTables } from '../data/menu';
 import { dayKey, shiftDay } from '../utils/dailyReport';
+import { cancelIfUnpaid } from '../utils/order';
 import { getSettings, saveSettings } from './mockApi';
 
 export { getSettings, saveSettings };
@@ -242,7 +243,7 @@ export const deleteTable = (code) => patchTable(code, { is_active: false });
 const PAYMENT_STATUS = { lunas: 'lunas', menunggu_verifikasi: 'menunggu_verifikasi' };
 
 function toOrder(o) {
-  return {
+  return cancelIfUnpaid({
     id: o.id,
     code: o.order_code,
     orderType: o.order_type,
@@ -274,7 +275,22 @@ function toOrder(o) {
     statusHistory: (o.status_history ?? [])
       .filter((h) => h.status !== 'menunggu_pembayaran')
       .map((h) => ({ status: h.status, at: h.at })),
-  };
+  });
+}
+
+// Simpan pembatalan otomatis ke server. Pesanan yang keburu dibayar ditolak server (409), jadi aman.
+// shortcut: hanya jalan saat layar kasir/pemilik terbuka, pindahkan ke backend bila harus batal tanpa layar staf
+const cancelling = new Set();
+async function cancelOverdue(rows) {
+  if (!['kasir', 'admin'].includes(getStaffSession()?.role)) return;
+  const overdue = rows.filter(
+    (o) => o.order_status === 'menunggu_pembayaran' && toOrder(o).status === 'dibatalkan' && !cancelling.has(o.id),
+  );
+  overdue.forEach((o) => cancelling.add(o.id));
+  for (const o of overdue) {
+    await req(`/orders/${o.id}/status`, { method: 'PATCH', body: { order_status: 'dibatalkan' } }).catch(() => {});
+    cancelling.delete(o.id);
+  }
 }
 
 export async function createOrder({
@@ -344,7 +360,11 @@ export async function createOrder({
 }
 
 export async function getOrders() {
-  if (getStaffSession()?.token) return list(await req('/orders?date=all'), 'orders').map(toOrder);
+  if (getStaffSession()?.token) {
+    const rows = list(await req('/orders?date=all'), 'orders');
+    cancelOverdue(rows);
+    return rows.map(toOrder);
+  }
   // Pelanggan: pesanan aktif di meja yang sedang dipakai
   let code = null;
   try {

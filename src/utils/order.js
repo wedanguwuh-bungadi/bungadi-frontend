@@ -32,7 +32,7 @@ export const ORDER_STATUS = {
   },
   dibatalkan: {
     label: 'Dibatalkan',
-    customerText: 'Pesanan dibatalkan. Silakan hubungi kasir bila ada pertanyaan.',
+    customerText: 'Pesanan ini batal. Pesanan yang belum dibayar dalam 1 jam batal otomatis. Silakan pesan lagi, atau hubungi kasir bila ada pertanyaan.',
     badge: 'bg-[#fdf1f0] text-[#b42318] ring-1 ring-[#f5c7c2]',
     dot: 'bg-[#b42318]',
     action: 'Batalkan',
@@ -164,6 +164,20 @@ export const ORDER_LATE_MINUTES = 45;
 
 // Pesanan baru boleh diproses/digeser setelah lunas
 export const isPaid = (order) => order.paymentStatus === 'lunas';
+
+// Pesanan yang belum dibayar dalam 1 jam batal sendiri
+export const payDeadline = (order) => new Date(order.createdAt).getTime() + 60 * 60 * 1000;
+
+// Yang pernah lunas (paidAt terisi) tidak ikut batal: itu koreksi kasir, bukan pesanan yang ditinggal
+export function cancelIfUnpaid(order, now = Date.now()) {
+  const deadline = payDeadline(order);
+  if (order.status !== 'diterima' || order.paymentStatus !== 'belum_bayar' || order.paidAt || now < deadline) return order;
+  return {
+    ...order,
+    status: 'dibatalkan',
+    statusHistory: [...(order.statusHistory ?? []), { status: 'dibatalkan', at: new Date(deadline).toISOString() }],
+  };
+}
 
 // Waktu lunas. Koreksi bayar saat pesanan sudah diracik tidak mengulang timer dapur.
 export const nextPaidAt = (order, paymentStatus, nowIso) => {

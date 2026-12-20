@@ -4,4 +4,4 @@ Disallow: /kasir
 Disallow: /admin
 Disallow: /masuk
 
-Sitemap: https://kedai-bungadi.vercel.app/sitemap.xml
+Sitemap: https://wedang-uwuh-bu-ngadi.vercel.app/sitemap.xml

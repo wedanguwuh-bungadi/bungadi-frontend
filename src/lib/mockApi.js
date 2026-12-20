@@ -5,7 +5,7 @@ import { generateSalesHistory } from '../data/salesSample';
 import { historyToRows } from '../utils/dailyReport';
 import { summarizeSales } from '../utils/salesSummary';
 import { createId } from '../utils/format';
-import { nextPaidAt } from '../utils/order';
+import { cancelIfUnpaid, nextPaidAt } from '../utils/order';
 
 const KEY = {
   menu: 'bungadi.v5.menu',
@@ -217,7 +217,7 @@ function nextOrderCode(prefix = 'B') {
 
 function seedDemoOrdersIfEmpty() {
   const existing = read(KEY.orders, null);
-  if (existing && existing.length > 0) return existing;
+  if (existing && existing.length > 0) return existing.map((o) => cancelIfUnpaid(o));
   const t1 = new Date(Date.now() - 8 * 60000).toISOString();
   const t2 = new Date(Date.now() - 3 * 60000).toISOString();
   const seeded = [

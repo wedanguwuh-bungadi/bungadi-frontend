@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elapsedLabel, groupPortionNotes, kitchenSince, nextPaidAt } from './order.js';
+import { cancelIfUnpaid, elapsedLabel, groupPortionNotes, kitchenSince, nextPaidAt } from './order.js';
 
 const t0 = '2026-01-01T10:00:00Z';
 const base = new Date(t0).getTime();
@@ -31,4 +31,15 @@ test('nextPaidAt: pelunasan terakhir dipakai, kecuali pesanan sudah diracik', ()
   assert.equal(nextPaidAt(order('diproses', 'belum_bayar', a), 'lunas', b), a);
   assert.equal(kitchenSince({ createdAt: a }), a);
   assert.equal(kitchenSince({ createdAt: a, paidAt: b }), b);
+});
+
+test('cancelIfUnpaid: batal tepat 1 jam, hanya yang belum pernah dibayar', () => {
+  const order = { status: 'diterima', paymentStatus: 'belum_bayar', paidAt: null, createdAt: t0, statusHistory: [] };
+  const statusAt = (change, menit) => cancelIfUnpaid({ ...order, ...change }, base + menit * 60000).status;
+  assert.equal(statusAt({}, 59), 'diterima');
+  assert.equal(statusAt({}, 60), 'dibatalkan');
+  assert.equal(statusAt({ paymentStatus: 'lunas', paidAt: t0 }, 90), 'diterima');
+  assert.equal(statusAt({ paymentStatus: 'menunggu_verifikasi' }, 90), 'diterima');
+  assert.equal(statusAt({ paidAt: t0 }, 90), 'diterima');
+  assert.equal(statusAt({ status: 'diproses' }, 90), 'diproses');
 });

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import * as api from './api';
 
 // Ambil data dari api lalu muat ulang otomatis saat ada perubahan bertipe `types` ("orders|menu")
-function useLiveData(load, types) {
+// pollMs: muat ulang berkala, untuk data yang berubah karena waktu (pesanan batal setelah 1 jam)
+function useLiveData(load, types, pollMs) {
   const [state, setState] = useState({ data: null, loading: true, error: '' });
 
   const reload = useCallback(() => {
@@ -18,13 +19,19 @@ function useLiveData(load, types) {
     });
   }, [reload, types]);
 
+  useEffect(() => {
+    if (!pollMs) return undefined;
+    const id = setInterval(reload, pollMs);
+    return () => clearInterval(id);
+  }, [reload, pollMs]);
+
   return { ...state, reload };
 }
 
 export const useMenu = () => useLiveData(api.getMenu, 'menu');
 export const useTables = () => useLiveData(api.getTables, 'tables');
 export const useSettings = () => useLiveData(api.getSettings, 'settings');
-export const useOrders = () => useLiveData(api.getOrders, 'orders');
+export const useOrders = () => useLiveData(api.getOrders, 'orders', 60000);
 export function useTransactions(from, to) {
   const key = `${from}_${to}`;
   const load = useCallback(() => api.getTransactions(from, to).then((rows) => ({ key, rows })), [from, to, key]);
@@ -36,7 +43,7 @@ export const useBestSellers = () => useLiveData(api.getBestSellers, 'orders|menu
 
 export function useOrder(id) {
   const load = useCallback(() => api.getOrder(id), [id]);
-  return useLiveData(load, 'orders');
+  return useLiveData(load, 'orders', 60000);
 }
 
 export function useOnline() {

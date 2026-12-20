@@ -19,6 +19,7 @@ import {
   ORDER_STATUS,
   STATUS_FLOW,
   lineName,
+  payDeadline,
   paymentMethodLabel,
 } from '../../utils/order';
 import {
@@ -148,7 +149,7 @@ function QrisPaymentCard({ order }) {
       ) : (
         <div className="mt-4 space-y-3">
           <p className="text-sm leading-relaxed text-kopi-700">
-            Waktu QRIS sudah habis, tapi pesananmu tetap tercatat. Bayar langsung di kasir dengan menyebut kode <strong>{order.code}</strong>.
+            Waktu QRIS sudah habis, tapi pesananmu tetap tercatat. Bayar di kasir sebelum pukul {formatTime(payDeadline(order))} dengan menyebut kode <strong>{order.code}</strong>. Lewat dari itu, pesanan batal otomatis.
           </p>
           <button type="button" disabled={busy} onClick={switchToCashier} className={cx(btnPrimary, 'w-full')}>
             Lanjutkan dengan Bayar di Kasir
@@ -274,7 +275,7 @@ export function OrderStatusPage() {
             <section className="rounded-[8px] border border-[#f2d6b0] bg-[#fdf4e7] p-4 text-sm text-[#7c3c09]">
               <p className="font-semibold">Bayar dulu di kasir, ya</p>
               <p className="mt-1 text-[13px] leading-relaxed">
-                Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas.
+                Sebut kode <strong>{order.code}</strong> dan bayar {formatRupiah(order.total)}. Pesanan mulai dibuat setelah lunas, dan batal otomatis kalau belum dibayar sampai pukul {formatTime(payDeadline(order))}.
               </p>
             </section>
           )}
